@@ -1,4 +1,4 @@
-// Accounts API for Couch Chess. The browser stretches the password (PBKDF2, 600,000 rounds)
+// Accounts API for Gchess.dev. The browser stretches the password (PBKDF2, 600,000 rounds)
 // before sending it, so the real password never reaches this server. The result is salted and hashed again here.
 const TERMS = '2026-12-17', DAY = 864e5, SESSION = 30 * DAY;
 const SCHEMA = [

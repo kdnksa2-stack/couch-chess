@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<title>Couch Chess</title>
+<title>Gchess.dev</title>
 <meta name="claude:search" content="A playable chess game against the computer or a friend on the same screen. Four talking coaches, Larry the staring black cat, Ben the big friendly dog, Madame Plum the fancy cat and Gruffold the old dog in pajamas, take turns on a yellow couch, over a dark gray background with moving waves and dots and a golden and dark brown wooden board and comment on every move. Includes hints, undo, clocks, an evaluation bar, move grades, check alerts and a move list. The logo is a black and gold chess king. Players can make an account with a username and password. A chess board game with coach commentary.">
 <meta name="theme-color" content="#1b1d20">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -49,7 +49,7 @@ main{max-width:1180px;margin:auto;padding:0 16px 28px;display:grid;gap:10px;grid
 .sad .head{transform:translateY(5px) rotate(5deg)}.head{transition:transform .3s}
 .brow{transition:transform .3s}.sad .brow{transform:translateY(5px)}.happy .brow{transform:translateY(-4px)}
 </style>
-<header><img class="logo" alt=""><h1>Couch Chess</h1><button id="acc" hidden>Sign in</button><button class="go" id="new">New game</button></header>
+<header><img class="logo" alt=""><h1>Gchess.dev</h1><button id="acc" hidden>Sign in</button><button class="go" id="new">New game</button></header>
 <main>
 <section id="coach" aria-label="Coaches">
 <div id="say" data-w="mid"><b>Larry</b><span>White moves first. I am watching.</span></div>
@@ -152,7 +152,7 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 <details><summary>Change password</summary><form id="cf"><input type="text" name="username" id="cu" autocomplete="username" hidden><label>Current password<input id="c1" type="password" autocomplete="current-password" required></label><label>New password<input id="c2" type="password" autocomplete="new-password" minlength="8" maxlength="200" required></label><p class="err" id="ce" role="alert"></p><button>Save new password</button></form></details>
 <details><summary>Delete account</summary><form id="df"><p>This removes your username, results and saved game for good. It cannot be undone.</p><label>Password<input id="d1" type="password" autocomplete="current-password" required></label><p class="err" id="de" role="alert"></p><button class="go">Delete my account</button></form></details></dialog>
 <dialog id="doc" aria-label="Privacy and terms"><article id="privacy"><h2>Privacy policy</h2><p>Updated 17 December 2026</p>
-<p>Couch Chess keeps as little about you as it can. There is no email, no phone number, no ads and no tracking.</p>
+<p>Gchess.dev keeps as little about you as it can. There is no email, no phone number, no ads and no tracking.</p>
 <h3>What is stored if you make an account</h3><ul><li>Your username, and when you joined.</li><li>A scrambled form of your password. Your real password never leaves your device.</li><li>That you accepted this policy and the terms, and when.</li><li>How many games you won, lost and drew, and your current game with its settings.</li></ul>
 <h3>What is stored if you play as a guest</h3><p>Only your current game and settings, on your own device.</p>
 <h3>Cookies</h3><p>One cookie keeps you signed in for up to 30 days. It does nothing else.</p>
@@ -163,8 +163,8 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 <h3>Children</h3><p>If you are under 13, or under the age your country sets for online accounts, ask a parent before you make one. Guest play needs no account.</p>
 <h3>Questions</h3><p>Ask the person who sent you this link, or open an issue on the project's GitHub page.</p></article>
 <article id="terms"><h2>Terms of use</h2><p>Updated 17 December 2026</p>
-<ul><li>Couch Chess is free and made for fun.</li><li>Keep your password to yourself. There is no email on file, so a lost password cannot be reset.</li><li>Choose a username that is not rude, hateful or pretending to be someone else.</li><li>Do not try to break the site, guess other people's passwords or make accounts in bulk.</li><li>Accounts that break these rules can be removed.</li><li>The site comes as it is. It may change, go offline or lose saved games.</li><li>If you are under the age your country sets for online accounts, get a parent's permission first.</li><li>If these terms change in an important way, the new date will show here.</li></ul>
-<p>Couch Chess is an independent project. It is not connected to any other chess site.</p></article><button class="go" id="dx">Close</button></dialog>
+<ul><li>Gchess.dev is free and made for fun.</li><li>Keep your password to yourself. There is no email on file, so a lost password cannot be reset.</li><li>Choose a username that is not rude, hateful or pretending to be someone else.</li><li>Do not try to break the site, guess other people's passwords or make accounts in bulk.</li><li>Accounts that break these rules can be removed.</li><li>The site comes as it is. It may change, go offline or lose saved games.</li><li>If you are under the age your country sets for online accounts, get a parent's permission first.</li><li>If these terms change in an important way, the new date will show here.</li></ul>
+<p>Gchess.dev is an independent project. It is not connected to any other chess site.</p></article><button class="go" id="dx">Close</button></dialog>
 <script>{
 function Engine() {
   // 0x88 board, a8 = 0, h1 = 119. 1 pawn 2 knight 3 bishop 4 rook 5 queen 6 king; black is negative.
@@ -534,7 +534,7 @@ $('hint').onclick=()=>{view=moves.length;const n=view,f=r=>{if(n!==moves.length|
 let arm=0;$('resign').onclick=()=>{const b=$('resign');if(Date.now()-arm>3e3){arm=Date.now();b.textContent='Sure?';setTimeout(()=>{b.textContent='Resign'},3e3);return}arm=0;b.textContent='Resign';finish((+S.level?me:side())>0?'0-1':'1-0','Resigned')};
 const vb=()=>{$('voice').textContent=voice?'Voice on':'Voice off';$('voice').setAttribute('aria-pressed',voice)};$('voice').onclick=()=>{voice=!voice;if(!voice)try{speechSynthesis.cancel()}catch(e){}vb();save()};
 const FI={lv:'level',cl:'color',tm:'time',wh:'who'};$('new').onclick=()=>{for(const k in FI)$(k).value=S[FI[k]];$('dlg').showModal()};$('start').onclick=e=>{e.preventDefault();for(const k in FI)S[FI[k]]=$(k).value;$('dlg').close();newGame()};
-$('copy').onclick=async()=>{const r=result.split('|')[0]||'*',t=`[Event "Couch Chess"]\n[White "${!+S.level?'White':me>0?'You':'Computer'}"]\n[Black "${!+S.level?'Black':me<0?'You':'Computer'}"]\n[Result "${r}"]\n\n${pos.slice(1).map((p,i)=>(i%2?'':i/2+1+'. ')+p.san).join(' ')} ${r}`;let m='Copied';try{await navigator.clipboard.writeText(t)}catch(e){m='Copy was blocked here'}$('copy').textContent=m;setTimeout(()=>{$('copy').textContent='Copy game (PGN)'},1600)};
+$('copy').onclick=async()=>{const r=result.split('|')[0]||'*',t=`[Event "Gchess.dev"]\n[White "${!+S.level?'White':me>0?'You':'Computer'}"]\n[Black "${!+S.level?'Black':me<0?'You':'Computer'}"]\n[Result "${r}"]\n\n${pos.slice(1).map((p,i)=>(i%2?'':i/2+1+'. ')+p.san).join(' ')} ${r}`;let m='Copied';try{await navigator.clipboard.writeText(t)}catch(e){m='Copy was blocked here'}$('copy').textContent=m;setTimeout(()=>{$('copy').textContent='Copy game (PGN)'},1600)};
 
 // ---- boot: carry on the saved game if there is one
 let booted=false;function boot(d){if(booted)return;booted=true;if(!d||!d.moves)try{d=JSON.parse(localStorage.getItem('couch-chess'))}catch(e){d=null}
