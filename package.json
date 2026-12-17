@@ -1,0 +1,8 @@
+{
+  "name": "couch-chess",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Chess with two talking coaches, accounts and no email needed",
+  "scripts": { "dev": "wrangler dev", "deploy": "wrangler deploy" },
+  "devDependencies": { "wrangler": "4.175.0" }
+}

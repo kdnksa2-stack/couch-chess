@@ -1,0 +1,97 @@
+// Accounts API for Couch Chess. The browser stretches the password (PBKDF2, 600,000 rounds)
+// before sending it, so the real password never reaches this server. The result is salted and hashed again here.
+const TERMS = '2026-12-17', DAY = 864e5, SESSION = 30 * DAY;
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, lname TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, hash TEXT NOT NULL, created INTEGER NOT NULL, terms TEXT NOT NULL, terms_at INTEGER NOT NULL, wins INTEGER NOT NULL DEFAULT 0, losses INTEGER NOT NULL DEFAULT 0, draws INTEGER NOT NULL DEFAULT 0, game TEXT)`,
+  `CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, uid INTEGER NOT NULL, expires INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS sessions_uid ON sessions (uid)`,
+  `CREATE TABLE IF NOT EXISTS hits (k TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL)`,
+];
+let ready;
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+const sha = async s => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
+const rand = () => hex(crypto.getRandomValues(new Uint8Array(32)));
+const same = (a, b) => { let d = a.length ^ b.length; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i % b.length); return d === 0 };
+class Fail extends Error { constructor(code, msg) { super(msg); this.code = code } }
+const json = (o, code = 200, h = {}) => new Response(JSON.stringify(o), { status: code, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...h } });
+const cookie = (t, age) => ({ 'set-cookie': `sid=${t}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${age}` });
+const isKey = k => typeof k === 'string' && /^[0-9a-f]{64}$/.test(k);
+const clean = n => { n = String(n ?? '').normalize('NFKC').trim(); if (!/^[\p{L}\p{N}_]{3,20}$/u.test(n)) throw new Fail(400, 'Usernames are 3 to 20 letters, numbers or underscores.'); return n };
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
+    try {
+      ready ??= env.DB.batch(SCHEMA.map(s => env.DB.prepare(s))).catch(e => { ready = null; throw e });
+      await ready;
+      return await api(req, env.DB, url);
+    } catch (e) {
+      if (e instanceof Fail) return json({ error: e.message }, e.code);
+      console.error(e); return json({ error: 'Something went wrong. Try again in a moment.' }, 500);
+    }
+  },
+};
+
+async function api(req, db, url) {
+  const q = (s, ...a) => db.prepare(s).bind(...a), now = Date.now(), route = `${req.method} ${url.pathname.slice(5)}`;
+  let body = {};
+  if (req.method !== 'GET') {
+    if (req.headers.get('origin') !== url.origin) throw new Fail(403, 'Request refused.');
+    const t = await req.text(); if (t.length > 20000) throw new Fail(413, 'Too much data.');
+    try { body = t ? JSON.parse(t) : {} } catch { throw new Fail(400, 'Bad request.') }
+    if (!body || typeof body !== 'object') throw new Fail(400, 'Bad request.');
+  }
+  const ip = await sha('ip:' + (req.headers.get('cf-connecting-ip') || 'local'));
+  // Count an attempt; refuse once over the limit. Old rows are cleared each time.
+  const limit = async (k, max, ms) => {
+    const r = await q(`INSERT INTO hits (k, n, until) VALUES (?1, 1, ?2) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN until < ?3 THEN 1 ELSE n + 1 END, until = CASE WHEN until < ?3 THEN ?2 ELSE until END RETURNING n`, k, now + ms, now).first();
+    if (r.n > max) throw new Fail(429, 'Too many tries. Wait a little and try again.');
+  };
+  const start = async uid => {
+    const t = rand();
+    await db.batch([q('DELETE FROM sessions WHERE expires < ?', now), q('DELETE FROM hits WHERE until < ?', now), q('INSERT INTO sessions VALUES (?, ?, ?)', await sha(t), uid, now + SESSION)]);
+    return cookie(t, SESSION / 1e3);
+  };
+  const view = u => ({ user: { name: u.name, created: u.created, wins: u.wins, losses: u.losses, draws: u.draws }, game: u.game ? JSON.parse(u.game) : null });
+
+  if (route === 'POST signup') {
+    const name = clean(body.name);
+    if (body.terms !== TERMS) throw new Fail(400, 'Please accept the privacy policy and terms first.');
+    if (!isKey(body.key)) throw new Fail(400, 'Bad request.');
+    await limit('new:' + ip, 10, 36e5);
+    const salt = rand();
+    const u = await q('INSERT INTO users (name, lname, salt, hash, created, terms, terms_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(lname) DO NOTHING RETURNING *', name, name.toLowerCase(), salt, await sha(salt + body.key), now, TERMS, now).first();
+    if (!u) throw new Fail(409, 'That username is taken.');
+    return json(view(u), 200, await start(u.id));
+  }
+  if (route === 'POST login') {
+    const l = clean(body.name).toLowerCase(); if (!isKey(body.key)) throw new Fail(400, 'Bad request.');
+    await limit('in:' + ip, 60, 9e5); await limit(`in:${ip}:${l}`, 10, 9e5); await limit('in:' + l, 100, 9e5);
+    const u = await q('SELECT * FROM users WHERE lname = ?', l).first(), h = await sha((u ? u.salt : 'none') + body.key);
+    if (!u || !same(h, u.hash)) throw new Fail(401, 'Wrong username or password.');
+    return json(view(u), 200, await start(u.id));
+  }
+
+  const sid = /(?:^|;\s*)sid=([0-9a-f]{64})/.exec(req.headers.get('cookie') || '')?.[1], tok = sid && await sha(sid);
+  const me = tok && await q('SELECT u.* FROM sessions s JOIN users u ON u.id = s.uid WHERE s.token = ? AND s.expires > ?', tok, now).first();
+  if (route === 'GET me') return json(me ? view(me) : { user: null });
+  if (route === 'POST logout') { if (tok) await q('DELETE FROM sessions WHERE token = ?', tok).run(); return json({ ok: true }, 200, cookie('', 0)) }
+  if (!me) throw new Fail(401, 'Please sign in again.');
+
+  if (route === 'PUT game') { await q('UPDATE users SET game = ? WHERE id = ?', JSON.stringify(body), me.id).run(); return json({ ok: true }) }
+  if (route === 'POST result') {
+    const c = { w: 'wins', l: 'losses', d: 'draws' }[body.r]; if (!c) throw new Fail(400, 'Bad request.');
+    return json(view(await q(`UPDATE users SET ${c} = ${c} + 1 WHERE id = ? RETURNING *`, me.id).first()));
+  }
+  if (route === 'POST password' || route === 'DELETE me') {
+    await limit('pw:' + me.id, 10, 9e5);
+    if (!isKey(body.key) || !same(await sha(me.salt + body.key), me.hash)) throw new Fail(403, 'That password is not right.');
+    if (route === 'DELETE me') { await db.batch([q('DELETE FROM sessions WHERE uid = ?', me.id), q('DELETE FROM users WHERE id = ?', me.id)]); return json({ ok: true }, 200, cookie('', 0)) }
+    if (!isKey(body.next)) throw new Fail(400, 'Bad request.');
+    const salt = rand();
+    await db.batch([q('UPDATE users SET salt = ?, hash = ? WHERE id = ?', salt, await sha(salt + body.next), me.id), q('DELETE FROM sessions WHERE uid = ?', me.id)]);
+    return json({ ok: true }, 200, await start(me.id));
+  }
+  throw new Fail(404, 'Not found.');
+}
