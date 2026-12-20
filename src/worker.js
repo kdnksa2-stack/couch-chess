@@ -2,6 +2,7 @@
 // before sending it, so the real password never reaches this server. The result is salted and hashed again here.
 import Engine from './engine.js';
 const CHESS = Engine(), CODE = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const BOT_ELO = [0, 400, 800, 1200, 1600, 2000];
 const TERMS = '2026-12-17', DAY = 864e5, SESSION = 30 * DAY;
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, lname TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, hash TEXT NOT NULL, created INTEGER NOT NULL, terms TEXT NOT NULL, terms_at INTEGER NOT NULL, wins INTEGER NOT NULL DEFAULT 0, losses INTEGER NOT NULL DEFAULT 0, draws INTEGER NOT NULL DEFAULT 0, game TEXT)`,
@@ -26,7 +27,7 @@ export default {
     const url = new URL(req.url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     try {
-      ready ??= env.DB.batch(SCHEMA.map(s => env.DB.prepare(s))).catch(e => { ready = null; throw e });
+      ready ??= env.DB.batch(SCHEMA.map(s => env.DB.prepare(s))).then(() => env.DB.prepare('ALTER TABLE users ADD COLUMN elo INTEGER NOT NULL DEFAULT 800').run().catch(() => {})).catch(e => { ready = null; throw e });
       await ready;
       return await api(req, env.DB, url);
     } catch (e) {
@@ -56,7 +57,7 @@ async function api(req, db, url) {
     await db.batch([q('DELETE FROM sessions WHERE expires < ?', now), q('DELETE FROM hits WHERE until < ?', now), q('INSERT INTO sessions VALUES (?, ?, ?)', await sha(t), uid, now + SESSION)]);
     return cookie(t, SESSION / 1e3);
   };
-  const view = u => ({ user: { name: u.name, created: u.created, wins: u.wins, losses: u.losses, draws: u.draws }, game: u.game ? JSON.parse(u.game) : null });
+  const view = u => ({ user: { name: u.name, created: u.created, wins: u.wins, losses: u.losses, draws: u.draws, elo: u.elo ?? 800 }, game: u.game ? JSON.parse(u.game) : null });
 
   if (route === 'POST signup') {
     const name = clean(body.name);
@@ -133,7 +134,10 @@ async function api(req, db, url) {
   if (route === 'PUT game') { await q('UPDATE users SET game = ? WHERE id = ?', JSON.stringify(body), me.id).run(); return json({ ok: true }) }
   if (route === 'POST result') {
     const c = { w: 'wins', l: 'losses', d: 'draws' }[body.r]; if (!c) throw new Fail(400, 'Bad request.');
-    return json(view(await q(`UPDATE users SET ${c} = ${c} + 1 WHERE id = ? RETURNING *`, me.id).first()));
+    // Rating: standard Elo against the computer level's rating, K = 32
+    const lv = Math.min(5, Math.max(1, body.level | 0)), mine = me.elo ?? 800, exp = 1 / (1 + 10 ** ((BOT_ELO[lv] - mine) / 400));
+    const next = Math.max(100, Math.round(mine + 32 * ({ w: 1, d: .5, l: 0 }[body.r] - exp)));
+    return json(view(await q(`UPDATE users SET ${c} = ${c} + 1, elo = ? WHERE id = ? RETURNING *`, next, me.id).first()));
   }
   if (route === 'POST password' || route === 'DELETE me') {
     await limit('pw:' + me.id, 10, 9e5);
