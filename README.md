@@ -1,6 +1,6 @@
 # Gchess.dev
 
-Chess in the browser with four talking coaches: Larry the staring cat, Ben the big friendly dog, Madame Plum the fancy cat and Gruffold the old dog.
+Chess in the browser with a coach that rates and explains every move, then reviews your game.
 Play the computer at five levels or a friend on the same screen. Accounts need only a username and a password, no email.
 
 ## Put it online (free)
