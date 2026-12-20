@@ -1,10 +1,13 @@
 // Accounts API for Gchess.dev. The browser stretches the password (PBKDF2, 600,000 rounds)
 // before sending it, so the real password never reaches this server. The result is salted and hashed again here.
+import Engine from './engine.js';
+const CHESS = Engine(), CODE = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const TERMS = '2026-12-17', DAY = 864e5, SESSION = 30 * DAY;
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, lname TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, hash TEXT NOT NULL, created INTEGER NOT NULL, terms TEXT NOT NULL, terms_at INTEGER NOT NULL, wins INTEGER NOT NULL DEFAULT 0, losses INTEGER NOT NULL DEFAULT 0, draws INTEGER NOT NULL DEFAULT 0, game TEXT)`,
   `CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, uid INTEGER NOT NULL, expires INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS sessions_uid ON sessions (uid)`,
+  `CREATE TABLE IF NOT EXISTS rooms (code TEXT PRIMARY KEY, moves TEXT NOT NULL DEFAULT '', w TEXT, b TEXT, result TEXT, created INTEGER NOT NULL, updated INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS hits (k TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL)`,
 ];
 let ready;
@@ -71,6 +74,54 @@ async function api(req, db, url) {
     const u = await q('SELECT * FROM users WHERE lname = ?', l).first(), h = await sha((u ? u.salt : 'none') + body.key);
     if (!u || !same(h, u.hash)) throw new Fail(401, 'Wrong username or password.');
     return json(view(u), 200, await start(u.id));
+  }
+
+  // Games with a friend, joined by an invite code. No account needed: each seat has a secret token.
+  const room = async c => { c = String(c ?? '').trim().toUpperCase(); if (!/^[A-Z2-9]{6}$/.test(c)) throw new Fail(400, 'Codes are 6 letters and numbers.'); const r = await q('SELECT * FROM rooms WHERE code = ?', c).first(); if (!r) throw new Fail(404, 'No game with that code.'); return r };
+  const list = r => r.moves ? r.moves.split(' ') : [];
+  const seat = async (r, t) => { if (!isKey(t)) return null; const h = await sha(t); return r.w && same(h, r.w) ? 'w' : r.b && same(h, r.b) ? 'b' : null };
+  if (route === 'POST room') {
+    await limit('room:' + ip, 30, 36e5);
+    const col = body.color === 'b' ? 'b' : 'w', tok = rand(), h = await sha(tok);
+    await q('DELETE FROM rooms WHERE updated < ?', now - 7 * DAY).run();
+    for (let i = 0; i < 6; i++) {
+      const code = [...crypto.getRandomValues(new Uint8Array(6))].map(x => CODE[x % CODE.length]).join('');
+      const r = await q(`INSERT INTO rooms (code, ${col}, created, updated) VALUES (?, ?, ?, ?) ON CONFLICT(code) DO NOTHING RETURNING code`, code, h, now, now).first();
+      if (r) return json({ code, tok, color: col });
+    }
+    throw new Fail(500, 'Could not make a code. Try again.');
+  }
+  if (route === 'POST join') {
+    await limit('join:' + ip, 60, 9e5);
+    let r = await room(body.code), col = await seat(r, body.tok), tok = body.tok;
+    if (!col) {
+      col = !r.w ? 'w' : !r.b ? 'b' : null; if (!col) throw new Fail(409, 'That game already has two players.');
+      tok = rand();
+      const ok = await q(`UPDATE rooms SET ${col} = ?, updated = ? WHERE code = ? AND ${col} IS NULL RETURNING code`, await sha(tok), now, r.code).first();
+      if (!ok) throw new Fail(409, 'That game already has two players.');
+    }
+    return json({ code: r.code, tok, color: col, moves: list(r) });
+  }
+  if (req.method === 'GET' && route.startsWith('GET room/')) {
+    const r = await room(route.slice(9));
+    return json({ moves: list(r), w: !!r.w, b: !!r.b, result: r.result });
+  }
+  if (route === 'POST move' || route === 'POST resign') {
+    const r = await room(body.code), col = await seat(r, body.tok);
+    if (!col) throw new Fail(403, 'You are not a player in this game.');
+    if (r.result) throw new Fail(409, 'This game is over.');
+    const ms = list(r);
+    if (route === 'POST resign') { await q('UPDATE rooms SET result = ?, updated = ? WHERE code = ?', (col === 'w' ? '0-1' : '1-0') + '|Resigned', now, r.code).run(); return json({ ok: true }) }
+    if (body.n !== ms.length) { if (ms[body.n] === body.u) return json({ ok: true }); throw new Fail(409, 'Out of sync.') }
+    if (!r.w || !r.b) throw new Fail(409, 'Wait for your friend to join.');
+    if (col !== (ms.length % 2 ? 'b' : 'w')) throw new Fail(409, 'It is not your turn.');
+    if (ms.length > 600 || typeof body.u !== 'string' || !/^[a-h][1-8][a-h][1-8][nbrq]?$/.test(body.u)) throw new Fail(400, 'Bad move.');
+    CHESS.load(ms); const m = CHESS.parse(body.u); if (!m) throw new Fail(400, 'That move is not allowed.');
+    CHESS.make(m); const st = CHESS.status();
+    const res = st === 'mate' ? (col === 'w' ? '1-0' : '0-1') + '|Checkmate' : st && st !== 'check' ? '1/2-1/2|' + { stalemate: 'Stalemate', material: 'Not enough pieces left', fifty: 'Fifty-move rule', repetition: 'Same position three times' }[st] : null;
+    const ok = await q('UPDATE rooms SET moves = ?, result = ?, updated = ? WHERE code = ? AND moves = ? RETURNING code', [...ms, body.u].join(' '), res, now, r.code, r.moves).first();
+    if (!ok) throw new Fail(409, 'Out of sync.');
+    return json({ ok: true });
   }
 
   const sid = /(?:^|;\s*)sid=([0-9a-f]{64})/.exec(req.headers.get('cookie') || '')?.[1], tok = sid && await sha(sid);

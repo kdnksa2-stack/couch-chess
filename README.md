@@ -1,7 +1,7 @@
 # Gchess.dev
 
 Chess in the browser with a coach that rates and explains every move, then reviews your game.
-Play the computer at five levels or a friend on the same screen. Accounts need only a username and a password, no email.
+Play the computer at five levels, a friend on the same screen, or a friend online with a 6-character invite code. Accounts need only a username and a password, no email.
 
 ## Put it online (free)
 
@@ -21,7 +21,8 @@ npm run dev
 ## What is where
 
 - `public/index.html`: the whole game, the sign-in screens, the privacy policy and the terms
-- `src/worker.js`: accounts, sign-in and saved games
+- `src/worker.js`: accounts, sign-in, saved games and online games
+- `src/engine.js`: chess rules, used by the server to check online moves
 - `wrangler.jsonc`: hosting settings
 
 Passwords are stretched in the browser (PBKDF2, 600,000 rounds) before they are sent, then salted and hashed again on the server.
