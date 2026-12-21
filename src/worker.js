@@ -41,7 +41,7 @@ export default {
       return await api(req, env.DB, url);
     } catch (e) {
       if (e instanceof Fail) return json({ error: e.message }, e.code);
-      console.error(e); return json({ error: 'Something went wrong. Try again in a moment.', detail: String(e && e.message || e).slice(0, 300) }, 500);
+      console.error(e); return json({ error: 'Something went wrong. Try again in a moment.' }, 500);
     }
   },
 };
