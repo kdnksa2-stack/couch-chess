@@ -109,7 +109,7 @@ main{max-width:1180px;margin:auto;padding:0 16px 28px;display:grid;gap:10px;grid
 .pc{transition:transform .2s cubic-bezier(.3,.7,.3,1),opacity .18s;z-index:2}.pc svg{width:100%;height:100%;display:block}.pc.drag{transition:none;z-index:5}.pc.drag svg{scale:1.25;translate:0 -18%}.pc.gone{opacity:0;z-index:1}
 .pc.shake svg{animation:sh .09s 6 alternate}@keyframes sh{from{translate:-5% 0}to{translate:5% 0}}.pc.fall svg{rotate:80deg;transition:rotate .6s .2s ease-in;transform-origin:50% 80%}
 .co{font:700 13px/1 "Nunito Sans",system-ui;padding:3px;color:var(--lt);z-index:1}.co.l{color:var(--cl,#9a5524)}.co.f{display:flex;align-items:flex-end;justify-content:flex-end}
-.bdg{z-index:4;animation:bfade .4s ease 1.3s forwards}.bdg b{animation:bpop .25s ease-out}@keyframes bfade{to{opacity:0;transform:scale(.7)}}@keyframes bpop{from{transform:scale(.3)}}.bdg b{position:absolute;right:-14%;top:-14%;width:52%;max-width:32px;filter:drop-shadow(0 1px 2px #0008)}.bdg svg{width:100%;height:auto;display:block}.ic{vertical-align:-4px;flex:none}
+.bdg{z-index:4}.bdg b{animation:bpop .25s ease-out}@keyframes bpop{from{transform:scale(.3)}}.bdg b{position:absolute;right:-14%;top:-14%;width:52%;max-width:32px;filter:drop-shadow(0 1px 2px #0008)}.bdg svg{width:100%;height:auto;display:block}.ic{vertical-align:-4px;flex:none}
 #bd>svg.ar{width:100%;height:100%;z-index:3}
 #bd>#pop{inset:0;width:100%;height:100%;z-index:8;background:#0e2c35b3;display:grid;place-content:center;pointer-events:auto;text-align:center;gap:10px;padding:16px;color:#fff}#pop[hidden]{display:none!important}#pop h2{font:800 34px/1.05 Grandstander,system-ui;margin:0}#pop p{margin:0}#pop div{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 #pop .rv{text-align:left;max-width:340px;margin:auto}#pop .rv h3{font:700 17px Grandstander,system-ui;margin:0 0 6px}#pop .rv ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px;font-size:14px}#pop .rv li{display:flex;align-items:center;gap:6px}#pop .rv li span{margin-left:auto;font-weight:700}#pop .rv li b{min-width:24px;height:22px;border-radius:11px;display:grid;place-items:center;color:#fff;font-size:12px}
@@ -479,7 +479,7 @@ function judged(n){
  if(loss<.02&&wp(z.score*c)>.4){T.load(moves.slice(0,n));const t=sq(u.slice(2)),pv=Math.abs(pos[n].b[t]),cv=Math.abs(pos[n-1].b[t]);sac=pv>1&&pv<6&&VAL[pv]-VAL[cv]>=2&&T.attacked((t>>3)*16+(t&7),T.side)}
  T.load(moves.slice(0,n-1));const only=T.legal().length===1,punish=n>1&&p0&&wp(a.score*c)-wp(p0.score*c)>.12;
  const g=only?'forced':sac?'brilliant':punish&&(u===a.best||loss<.01)?'great':n<=8&&loss<.03?'book':u===a.best||loss<.01?'best':loss<.03?'excellent':loss<.06?'good':loss>=.22?'blunder':missed?'miss':loss<.12?'inaccuracy':'mistake';
- grade[n]=g;save();list();if(view===n)draw();if(!coachOn())return;
+ grade[n]=g;save();list();if(view===n||view===n+1)draw();if(!coachOn())return;
  const bad=/mistake|blunder|miss/.test(g),rep=z.best&&sanAt(n,z.best),cap=z.best&&Math.abs(pos[n].b[sq(z.best.slice(2))]),bet=a.best&&u!==a.best?sanAt(n-1,a.best):'';
  const why=/#/.test(rep||'')?`${rep} is checkmate.`:cap?`Now ${rep} wins your ${NAME[cap]}.`:`Now ${rep} gives your opponent the better game.`;
  $('retry').hidden=!(bad&&+S.level&&!result);
@@ -548,7 +548,7 @@ function draw(quick){
  for(let k=0;k<8;k++){const r=flip?7-k:k,f=flip?7-k:k;add('x co'+(k%2?'':' l'),flip?63-k*8:k*8,8-r);add('x co f'+(k%2?' l':''),flip?7-k:56+k,'abcdefgh'[f])}
  if(u){add('x hl',sq(u));add('x hl',sq(u.slice(2)))}
  if(P.k>=0){add('x chk',P.k);const e=els.find(e=>e.i===P.k);if(e)e.el.classList.add(P.st==='mate'?'fall':'shake')}
- const g=GR[grade[view]];if(u&&g&&(coachOn()||result))add('x bdg',sq(u.slice(2)),`<b>${ico(grade[view],30)}</b>`);
+ const g=GR[grade[view]];{const k=grade[view]?view:grade[view-1]&&view>1?view-1:0;if(k&&(coachOn()||result)){const t=sq(moves[k-1].slice(2));if(pos[view].b[t])add('x bdg',t,`<b>${ico(grade[k],30)}</b>`)}}
  marks();
  if(arrow&&view===moves.length){const c=s=>{let i=sq(s);if(flip)i=63-i;return[(i&7)*10+5,(i>>3)*10+5]},[a,b]=c(arrow),[x,y]=c(arrow.slice(2)),l=Math.hypot(x-a,y-b),dx=(x-a)/l,dy=(y-b)/l,q=x-dx*3.5,w=y-dy*3.5;
  const d=document.createElementNS('http://www.w3.org/2000/svg','svg');d.setAttribute('class','x ar');d.setAttribute('viewBox','0 0 80 80');d.innerHTML=`<path d="M${a+dx*2} ${b+dy*2}L${q} ${w}" stroke="#ff5a45" stroke-width="2" opacity=".9"/><path d="M${x} ${y}L${q-dy*2.8} ${w+dx*2.800}L${q+dy*2.8} ${w-dx*2.800}z" fill="#ff5a45"/>`;bd.append(d)}
