@@ -31,12 +31,17 @@ export default {
     const url = new URL(req.url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     try {
-      ready ??= env.DB.batch(SCHEMA.map(s => env.DB.prepare(s))).then(() => env.DB.prepare('ALTER TABLE users ADD COLUMN elo INTEGER NOT NULL DEFAULT 800').run().catch(() => {})).then(() => env.DB.prepare("ALTER TABLE rooms ADD COLUMN game TEXT NOT NULL DEFAULT 'chess'").run().catch(() => {})).then(() => env.DB.prepare('ALTER TABLE rooms ADD COLUMN wn TEXT').run().catch(() => {})).then(() => env.DB.prepare('ALTER TABLE rooms ADD COLUMN bn TEXT').run().catch(() => {})).catch(e => { ready = null; throw e });
+      // set up the database once per start; each step on its own so one old table cannot block the rest
+      ready ??= (async () => {
+        for (const s of SCHEMA) await env.DB.prepare(s).run();
+        for (const s of ['ALTER TABLE users ADD COLUMN elo INTEGER NOT NULL DEFAULT 800', "ALTER TABLE rooms ADD COLUMN game TEXT NOT NULL DEFAULT 'chess'", 'ALTER TABLE rooms ADD COLUMN wn TEXT', 'ALTER TABLE rooms ADD COLUMN bn TEXT'])
+          await env.DB.prepare(s).run().catch(e => { if (!/duplicate column/i.test(String(e))) console.error('setup', s, e) });
+      })().catch(e => { ready = null; throw e });
       await ready;
       return await api(req, env.DB, url);
     } catch (e) {
       if (e instanceof Fail) return json({ error: e.message }, e.code);
-      console.error(e); return json({ error: 'Something went wrong. Try again in a moment.' }, 500);
+      console.error(e); return json({ error: 'Something went wrong. Try again in a moment.', detail: String(e && e.message || e).slice(0, 300) }, 500);
     }
   },
 };
