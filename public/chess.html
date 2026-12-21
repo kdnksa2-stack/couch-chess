@@ -109,7 +109,7 @@ main{max-width:1180px;margin:auto;padding:0 16px 28px;display:grid;gap:10px;grid
 .pc{transition:transform .2s cubic-bezier(.3,.7,.3,1),opacity .18s;z-index:2}.pc svg{width:100%;height:100%;display:block}.pc.drag{transition:none;z-index:5}.pc.drag svg{scale:1.25;translate:0 -18%}.pc.gone{opacity:0;z-index:1}
 .pc.shake svg{animation:sh .09s 6 alternate}@keyframes sh{from{translate:-5% 0}to{translate:5% 0}}.pc.fall svg{rotate:80deg;transition:rotate .6s .2s ease-in;transform-origin:50% 80%}
 .co{font:700 13px/1 "Nunito Sans",system-ui;padding:3px;color:var(--lt);z-index:1}.co.l{color:var(--cl,#9a5524)}.co.f{display:flex;align-items:flex-end;justify-content:flex-end}
-.bdg{z-index:4}.bdg b{position:absolute;right:-14%;top:-14%;width:52%;max-width:32px;filter:drop-shadow(0 1px 2px #0008)}.bdg svg{width:100%;height:auto;display:block}.ic{vertical-align:-4px;flex:none}
+.bdg{z-index:4;animation:bfade .4s ease 1.3s forwards}.bdg b{animation:bpop .25s ease-out}@keyframes bfade{to{opacity:0;transform:scale(.7)}}@keyframes bpop{from{transform:scale(.3)}}.bdg b{position:absolute;right:-14%;top:-14%;width:52%;max-width:32px;filter:drop-shadow(0 1px 2px #0008)}.bdg svg{width:100%;height:auto;display:block}.ic{vertical-align:-4px;flex:none}
 #bd>svg.ar{width:100%;height:100%;z-index:3}
 #bd>#pop{inset:0;width:100%;height:100%;z-index:8;background:#0e2c35b3;display:grid;place-content:center;pointer-events:auto;text-align:center;gap:10px;padding:16px;color:#fff}#pop[hidden]{display:none!important}#pop h2{font:800 34px/1.05 Grandstander,system-ui;margin:0}#pop p{margin:0}#pop div{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 #pop .rv{text-align:left;max-width:340px;margin:auto}#pop .rv h3{font:700 17px Grandstander,system-ui;margin:0 0 6px}#pop .rv ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px;font-size:14px}#pop .rv li{display:flex;align-items:center;gap:6px}#pop .rv li span{margin-left:auto;font-weight:700}#pop .rv li b{min-width:24px;height:22px;border-radius:11px;display:grid;place-items:center;color:#fff;font-size:12px}
@@ -118,6 +118,8 @@ main{max-width:1180px;margin:auto;padding:0 16px 28px;display:grid;gap:10px;grid
 #btn{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}#btn button{padding:0 2px;font-size:14px}
 #log{background:var(--card);border-radius:16px;padding:10px 12px;display:grid;gap:8px}#log h2{font:700 17px Grandstander,system-ui;margin:0;display:flex;justify-content:space-between}#log h2 span{font:600 14px "Nunito Sans",system-ui}
 #mv{display:grid;grid-template-columns:34px minmax(0,1fr) minmax(0,1fr);max-height:210px;overflow-y:auto;align-items:center;font-variant-numeric:tabular-nums}#mv button{min-height:34px;text-align:left;background:none;padding:0 8px;border-radius:8px}#mv button.at{background:var(--sun);color:#241800}#mv p{grid-column:1/-1;margin:4px 0}
+#co3{display:flex;align-items:center;gap:6px;font-weight:700}#co3 span{flex:1}#co3 button{padding:0 14px;background:var(--soft);border:2px solid #0000}#co3 button[aria-pressed=true]{border-color:var(--sun)}
+html.nocoach #coach,html.nocoach #ev,html.nocoach #score,html.nocoach #hint{display:none!important}html.nocoach #wrap{grid-template-columns:minmax(0,1fr)}
 #th3{display:flex;align-items:center;gap:6px;font-weight:700}#th3 span{flex:1}#th3 button{padding:0 10px;background:var(--soft);border:2px solid #0000}#th3 button[aria-pressed=true]{border-color:var(--sun)}
 #sw3{display:flex;align-items:center;gap:8px;font-weight:700}#sw3 span{flex:1}#sw3 button{width:44px;padding:0;background:conic-gradient(var(--b) 25%,var(--a) 0 50%,var(--b) 0 75%,var(--a) 0);border:3px solid #0000;background-clip:padding-box}#sw3 button[aria-pressed=true]{border-color:var(--sun)}
 #nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#nav button{background:var(--soft)}
@@ -142,7 +144,7 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 <div id="wrap"><div id="ev" role="img" aria-label="Evaluation bar"><div></div></div><div id="bd" tabindex="0" role="application" aria-label="Chess board. Arrow keys move the cursor, Enter picks a piece and a square."><div id="pop" hidden></div></div></div>
 <div class="bar" id="bot"><span></span><i></i><time></time></div></section>
 <section id="tools"><div id="btn"><button id="hint">Hint</button><button id="undo">Undo</button><button id="flip">Flip</button><button id="resign">Resign</button><button id="voice" aria-pressed="true">Voice on</button></div>
-<div id="log"><h2>Moves<span id="score"></span></h2><div id="mv"></div><div id="nav"><button id="n0" aria-label="First move">|&lt;</button><button id="n1" aria-label="Previous move">&lt;</button><button id="n2" aria-label="Next move">&gt;</button><button id="n3" aria-label="Latest move">&gt;|</button></div><div id="th3" class="sw" role="group" aria-label="Theme"><span>Theme</span><button data-t="black">Black</button><button data-t="white">White</button><button data-t="waves">Waves</button></div><div id="sw3" role="group" aria-label="Board color"><span>Board color</span></div><button id="copy" style="background:var(--soft)">Copy game (PGN)</button></div></section>
+<div id="log"><h2>Moves<span id="score"></span></h2><div id="mv"></div><div id="nav"><button id="n0" aria-label="First move">|&lt;</button><button id="n1" aria-label="Previous move">&lt;</button><button id="n2" aria-label="Next move">&gt;</button><button id="n3" aria-label="Latest move">&gt;|</button></div><div id="co3" class="sw" role="group" aria-label="Coach"><span>Coach</span><button data-c="on">On</button><button data-c="off">Off</button></div><div id="th3" class="sw" role="group" aria-label="Theme"><span>Theme</span><button data-t="black">Black</button><button data-t="white">White</button><button data-t="waves">Waves</button></div><div id="sw3" role="group" aria-label="Board color"><span>Board color</span></div><button id="copy" style="background:var(--soft)">Copy game (PGN)</button></div></section>
 </main>
 <footer><a class="ln" href="/">Home</a><a class="ln" href="/rules#chess">Rules</a><a class="ln" href="/legal">Privacy and terms</a></footer>
 <div class="sr" id="live" aria-live="polite"></div>
@@ -472,12 +474,12 @@ const ico=(g,s=22)=>{const c=GR[g];if(!c)return'';return`<svg class="ic" viewBox
 function judged(n){
  evalBar();if(!n||n!==moves.length)return;const a=cache[key(n-1)],z=cache[key(n)],c=n%2?1:-1;if(!a||!z)return;
  const loss=Math.max(0,wp(a.score*c)-wp(z.score*c)),mine=net?c===me:!+S.level||c===me,u=moves[n-1],san=pos[n].san;lossAt[n]=loss;
- if(!mine){if(loss>.14&&!result&&z.best)speak({coach:['Your opponent just made a mistake. Look for a way to punish it.','That was a slip from your opponent. There is something good for you here.']},'happy');return}
+ if(!mine){if(coachOn()&&loss>.14&&!result&&z.best)speak({coach:['Your opponent just made a mistake. Look for a way to punish it.','That was a slip from your opponent. There is something good for you here.']},'happy');return}
  const p0=cache[key(n-2)],missed=n>1&&p0&&wp(a.score*c)-wp(p0.score*c)>.14&&loss>=.06;let sac=false;
  if(loss<.02&&wp(z.score*c)>.4){T.load(moves.slice(0,n));const t=sq(u.slice(2)),pv=Math.abs(pos[n].b[t]),cv=Math.abs(pos[n-1].b[t]);sac=pv>1&&pv<6&&VAL[pv]-VAL[cv]>=2&&T.attacked((t>>3)*16+(t&7),T.side)}
  T.load(moves.slice(0,n-1));const only=T.legal().length===1,punish=n>1&&p0&&wp(a.score*c)-wp(p0.score*c)>.12;
  const g=only?'forced':sac?'brilliant':punish&&(u===a.best||loss<.01)?'great':n<=8&&loss<.03?'book':u===a.best||loss<.01?'best':loss<.03?'excellent':loss<.06?'good':loss>=.22?'blunder':missed?'miss':loss<.12?'inaccuracy':'mistake';
- grade[n]=g;save();list();if(view===n)draw();
+ grade[n]=g;save();list();if(view===n)draw();if(!coachOn())return;
  const bad=/mistake|blunder|miss/.test(g),rep=z.best&&sanAt(n,z.best),cap=z.best&&Math.abs(pos[n].b[sq(z.best.slice(2))]),bet=a.best&&u!==a.best?sanAt(n-1,a.best):'';
  const why=/#/.test(rep||'')?`${rep} is checkmate.`:cap?`Now ${rep} wins your ${NAME[cap]}.`:`Now ${rep} gives your opponent the better game.`;
  $('retry').hidden=!(bad&&+S.level&&!result);
@@ -520,6 +522,8 @@ const paintBoard=()=>{const c=BD[S.board]||BD.wood;['--lt','--dk','--cl','--hl',
 for(const k in BD){const b=document.createElement('button');b.dataset.b=k;b.setAttribute('aria-label',k[0].toUpperCase()+k.slice(1)+' board');b.style.setProperty('--a',BD[k][0]);b.style.setProperty('--b',BD[k][1]);b.onclick=()=>{S.board=k;paintBoard();save()};$('sw3').append(b)}
 
 // ---- theme
+const coachOn=()=>S.coach!=='off',coach=()=>{document.documentElement.classList.toggle('nocoach',!coachOn());document.querySelectorAll('#co3 button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===(coachOn()?'on':'off')))};
+document.querySelectorAll('#co3 button').forEach(b=>b.onclick=()=>{S.coach=b.dataset.c;coach();draw();save();if(!coachOn()){try{speechSynthesis.cancel()}catch(e){}}});
 const look=()=>{const t=['black','white','waves'].includes(S.look)?S.look:'black';document.documentElement.dataset.look=t;document.querySelector('meta[name=theme-color]').content=t==='white'?'#ffffff':t==='waves'?'#1b1d20':'#000000';document.querySelectorAll('#th3 button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t))};
 document.querySelectorAll('#th3 button').forEach(b=>b.onclick=()=>{S.look=b.dataset.t;look();save()});
 
@@ -544,7 +548,7 @@ function draw(quick){
  for(let k=0;k<8;k++){const r=flip?7-k:k,f=flip?7-k:k;add('x co'+(k%2?'':' l'),flip?63-k*8:k*8,8-r);add('x co f'+(k%2?' l':''),flip?7-k:56+k,'abcdefgh'[f])}
  if(u){add('x hl',sq(u));add('x hl',sq(u.slice(2)))}
  if(P.k>=0){add('x chk',P.k);const e=els.find(e=>e.i===P.k);if(e)e.el.classList.add(P.st==='mate'?'fall':'shake')}
- const g=GR[grade[view]];if(u&&g)add('x bdg',sq(u.slice(2)),`<b>${ico(grade[view],30)}</b>`);
+ const g=GR[grade[view]];if(u&&g&&(coachOn()||result))add('x bdg',sq(u.slice(2)),`<b>${ico(grade[view],30)}</b>`);
  marks();
  if(arrow&&view===moves.length){const c=s=>{let i=sq(s);if(flip)i=63-i;return[(i&7)*10+5,(i>>3)*10+5]},[a,b]=c(arrow),[x,y]=c(arrow.slice(2)),l=Math.hypot(x-a,y-b),dx=(x-a)/l,dy=(y-b)/l,q=x-dx*3.5,w=y-dy*3.5;
  const d=document.createElementNS('http://www.w3.org/2000/svg','svg');d.setAttribute('class','x ar');d.setAttribute('viewBox','0 0 80 80');d.innerHTML=`<path d="M${a+dx*2} ${b+dy*2}L${q} ${w}" stroke="#ff5a45" stroke-width="2" opacity=".9"/><path d="M${x} ${y}L${q-dy*2.8} ${w+dx*2.800}L${q+dy*2.8} ${w-dx*2.800}z" fill="#ff5a45"/>`;bd.append(d)}
@@ -556,7 +560,7 @@ function bars(){const b=pos[view].b,n={};b.forEach(p=>n[p]=(n[p]||0)+1);const fu
  const t=e.children[2];t.textContent=S.time==='0'?(bot&&busy?'thinking':''):fmt(clk[c>0?0:1]);t.className=S.time!=='0'&&clk[c>0?0:1]<2e4?'low':'';e.classList.toggle('on',side()===c&&!result)}}
 function evalBar(){const c=cache[key(view)],[r]=result.split('|');let v=c?c.score:null;if(result&&view===moves.length)v=r==='1-0'?3e4:r==='0-1'?-3e4:0;if(v===null)return;$('ev').classList.toggle('fl',flip);$('ev').firstChild.style.transform=`scaleY(${Math.min(.97,Math.max(.03,wp(v)))})`;
  const t=Math.abs(v)>29000?(Math.abs(v)===3e4?r:`mate in ${Math.ceil((3e4-Math.abs(v))/2)}`):(v>0?'+':'')+(v/100).toFixed(1);$('score').textContent=t;$('ev').setAttribute('aria-label','Evaluation '+t)}
-function list(){let h='';for(let i=1;i<pos.length;i++){if(i%2)h+=`<span>${(i+1)/2}.</span>`;const g=GR[grade[i]];h+=`<button data-n="${i}">${pos[i].san}${g&&grade[i]!=='good'?' '+ico(grade[i],17):''}</button>`}$('mv').innerHTML=h||'<p>Your moves will show here. Tap one to go back and look.</p>';nav(true)}
+function list(){let h='';for(let i=1;i<pos.length;i++){if(i%2)h+=`<span>${(i+1)/2}.</span>`;const g=GR[grade[i]];h+=`<button data-n="${i}">${pos[i].san}${g&&grade[i]!=='good'&&(coachOn()||result)?' '+ico(grade[i],17):''}</button>`}$('mv').innerHTML=h||'<p>Your moves will show here. Tap one to go back and look.</p>';nav(true)}
 function nav(sc){$('mv').querySelectorAll('button').forEach(b=>{const a=+b.dataset.n===view;b.classList.toggle('at',a);if(a&&sc!==0)$('mv').scrollTop=b.offsetTop-$('mv').offsetTop-80});const n=moves.length;$('n0').disabled=$('n1').disabled=!view;$('n2').disabled=$('n3').disabled=view===n;$('undo').disabled=!n||!!net||/Resigned|time/.test(result);$('resign').disabled=!!result||!n;$('hint').disabled=!!result||!!net||!human();$('copy').disabled=!n}
 const go=n=>{view=Math.max(0,Math.min(moves.length,n));sel=-1;if(view<moves.length)pop.hidden=true;draw();evalBar()};
 
@@ -589,7 +593,7 @@ if(location.hash==='#how')setTimeout(()=>howShow(0),300);
 
 // ---- boot: carry on the saved game if there is one
 let booted=false;function boot(d){if(booted)return;booted=true;try{elo=+localStorage.getItem('gchess-elo')||800}catch(e){}if(!d||!d.moves)try{d=JSON.parse(localStorage.getItem('couch-chess'))}catch(e){d=null}
- counted=!!d?.counted;net=d?.net&&d.net.code?d.net:null;setTimeout(()=>net&&ntick(),0);if(d&&d.S&&Array.isArray(d.moves)){S={...S,...d.S};if(!(d.v>1&&/^(mid|cat|dog|tank)(\+(dog|tank))?$/.test(S.who)))S.who='mid+tank';me=d.me||1;flip=!!d.flip;result=d.result||'';clk=d.clk||[0,0];voice=d.voice!==false;grade=d.grade||{};setup(d.moves)}else setup([]);vb();was=view;seat();paintBoard();look();resume()}
+ counted=!!d?.counted;net=d?.net&&d.net.code?d.net:null;setTimeout(()=>net&&ntick(),0);if(d&&d.S&&Array.isArray(d.moves)){S={...S,...d.S};if(!(d.v>1&&/^(mid|cat|dog|tank)(\+(dog|tank))?$/.test(S.who)))S.who='mid+tank';me=d.me||1;flip=!!d.flip;result=d.result||'';clk=d.clk||[0,0];voice=d.voice!==false;grade=d.grade||{};setup(d.moves)}else setup([]);vb();was=view;seat();paintBoard();look();coach();resume()}
 boot();
 
 // ---- accounts
