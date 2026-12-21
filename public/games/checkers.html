@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Checkers · Playora</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/logo.jpg"><link rel="stylesheet" href="/common.css">
+<style>
+#board{display:grid;grid-template-columns:repeat(8,1fr);width:min(94vw,560px);aspect-ratio:1;border-radius:6px;overflow:hidden;box-shadow:0 0 0 6px #20130e,0 0 0 7px #5b4030}
+.q{border-radius:0;padding:0;min-height:0;position:relative;background:#e6a44a}.q.d{background:#4a2c1c}
+.q i{position:absolute;inset:11%;border-radius:50%;box-shadow:inset 0 -4px #0005,0 3px 4px #0007;transition:transform .2s}
+.q i.p0{background:radial-gradient(circle at 40% 35%,#ff7d6d,#d6301f 65%)}.q i.p1{background:radial-gradient(circle at 40% 35%,#f8f1e3,#cdbf9f 65%)}
+.q i.k::after{content:"";position:absolute;inset:26%;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 14'%3E%3Cpath d='M1 13L0 3l5 4 5-7 5 7 5-4-1 10z' fill='%23f6b82e' stroke='%237a5200'/%3E%3C/svg%3E")}
+.q.sel i{transform:scale(1.1);box-shadow:0 0 0 3px #f6b82e,0 4px 8px #000a}.q.to::after{content:"";position:absolute;inset:36%;border-radius:50%;background:#f6b82e99}.q.can i{box-shadow:0 0 0 3px #ffffff88,inset 0 -4px #0005}
+.q.last{box-shadow:inset 0 0 0 3px #f6b82e88}
+</style></head><body>
+<main class="wrap game"><section class="stage"><div class="bar" data-bar="1"><span></span></div><div id="board" role="grid" aria-label="Checkers board"></div><div class="bar" data-bar="0"><span></span></div></section>
+<aside class="side"><div class="panel" id="setup"></div><div class="panel"><p class="msg" id="msg" aria-live="polite">Pick a mode and press Start.</p><button id="rs">Resign</button></div></aside></main>
+<script src="/common.js"></script>
+<script>{
+// board: 64 squares, 0 empty, 1 red man, 2 red king, 3 white man, 4 white king. Red (player 0) moves up.
+const $=i=>document.getElementById(i);
+let b,t,quiet=0,sel=[],last=[],flip=false;
+const mine=()=>G.mode==='local'||t===G.me,own=(v,p)=>v&&(v<3?0:1)===p,king=v=>v===2||v===4;
+const on=(i,d)=>{const j=i+d;return j>=0&&j<64&&Math.abs((j%8)-(i%8))===Math.abs(d)%8%7?j:-1};
+const step=(i,dr,dc)=>{const r=(i>>3)+dr,c=(i&7)+dc;return r>=0&&r<8&&c>=0&&c<8?r*8+c:-1};
+function gen(bb,p){const J=[],S=[];
+ for(let i=0;i<64;i++){const v=bb[i];if(!own(v,p))continue;const drs=king(v)?[-1,1]:[p?1:-1];
+  const dfs=(pos,path,taken,crowned)=>{let more=false;if(!crowned)for(const dr of drs)for(const dc of[-1,1]){const m=step(pos,dr,dc),l=step(pos,2*dr,2*dc);if(m<0||l<0||taken.includes(m))continue;
+    if(own(bb[m],p^1)&&(!bb[l]||l===i)){more=true;const cr=!king(v)&&(l>>3)===(p?7:0);dfs(l,[...path,l],[...taken,m],cr)}}
+   if(!more&&path.length>1)J.push(path)};
+  dfs(i,[i],[],false);
+  for(const dr of drs)for(const dc of[-1,1]){const l=step(i,dr,dc);if(l>=0&&!bb[l])S.push([i,l])}}
+ return J.length?J:S}
+function apply(bb,path){const n=bb.slice(),v=n[path[0]];let cap=false;n[path[0]]=0;for(let k=1;k<path.length;k++){const a=path[k-1],z=path[k];if(Math.abs(z-a)>9){n[(a+z)/2]=0;cap=true}}
+ const e=path[path.length-1],p=v<3?0:1;n[e]=!king(v)&&(e>>3)===(p?7:0)?v+1:v;return{n,cap,man:!king(v)}}
+const vis=i=>flip?63-i:i;
+function draw(){const all=G.ended||!mine()?[]:gen(b,t),opts=all.filter(p=>sel.every((s,k)=>p[k]===s)),to=sel.length?opts.map(p=>p[sel.length]).filter(x=>x!==undefined):[],can=sel.length?[]:all.map(p=>p[0]);
+ let s='';for(let k=0;k<64;k++){const i=vis(k),v=b[i],d=((i>>3)+(i&7))%2;s+=`<button class="q${d?' d':''}${sel[sel.length-1]===i?' sel':''}${to.includes(i)?' to':''}${can.includes(i)?' can':''}${last.includes(i)?' last':''}" data-i="${i}" aria-label="Square ${i}">${v?`<i class="p${v<3?0:1}${king(v)?' k':''}"></i>`:''}</button>`}$('board').innerHTML=s}
+function play(m,send){const path=m.split('-').map(Number),r=apply(b,path);b=r.n;quiet=r.cap||r.man?0:quiet+1;t^=1;sel=[];last=path;if(send)G.send(m);draw();G.bars();
+ if(!gen(b,t).length)return G.finish(t^1,(G.mode==='local'?['Red','White'][t]:t===G.me&&G.mode!=='local'?'You have':'Your opponent has')+' no moves left');
+ if(quiet>=80)return G.finish(null,'40 moves each without a capture');
+ G.say(mine()?(G.mode==='local'?['Red','White'][t]+' to play':'Your turn')+(gen(b,t)[0].length>2||Math.abs(gen(b,t)[0][1]-gen(b,t)[0][0])>9?'. You must capture.':''):'Waiting…')}
+// computer: alpha-beta search
+function ev(bb,p){let s=0;for(let i=0;i<64;i++){const v=bb[i];if(!v)continue;const q=v<3?0:1,r=i>>3;let x=king(v)?175:100+(q?r:7-r)*4;if((i&7)>1&&(i&7)<6&&r>1&&r<6)x+=6;s+=q===p?x:-x}return s}
+function ab(bb,d,al,be,p){const ms=gen(bb,p);if(!ms.length)return-1e5-d;if(!d)return ev(bb,p);for(const m of ms){const s=-ab(apply(bb,m).n,d-1,-be,-al,p^1);if(s>al)al=s;if(al>=be)break}return al}
+function bot(){if(G.mode!=='bot'||G.ended||t===G.me)return;setTimeout(()=>{if(G.ended)return;const ms=gen(b,t);let pick=ms[0],top=-1e9;
+ if(Math.random()<[0,.35,.08,0][G.level])pick=ms[Math.random()*ms.length|0];else for(const m of ms){const s=-ab(apply(b,m).n,[0,1,3,6][G.level],-1e9,1e9,t^1)+Math.random();if(s>top){top=s;pick=m}}
+ play(pick.join('-'),true);bot()},450)}
+$('board').onclick=e=>{const q=e.target.closest('.q');if(!q||G.ended||!mine()||(G.net&&G.net.wait))return;const i=+q.dataset.i,all=gen(b,t);
+ if(!sel.length||own(b[i],t)&&!sel.slice(1).length){if(all.some(p=>p[0]===i)){sel=[i];draw()}return}
+ const ext=[...sel,i],opts=all.filter(p=>ext.every((s,k)=>p[k]===s));if(!opts.length){sel=[];draw();return}
+ const done=opts.find(p=>p.length===ext.length);if(done){play(done.join('-'),true);bot()}else{sel=ext;draw()}};
+$('rs').onclick=()=>G.resign();
+const B='<rect width="40" height="40" fill="#e6a44a"/><path d="M10 0h10v10H10zM30 0h10v10H30zM0 10h10v10H0zM20 10h10v10H20zM10 20h10v10H10zM30 20h10v10H30zM0 30h10v10H0zM20 30h10v10H20z" fill="#4a2c1c"/>',P=(x,y,c)=>`<circle cx="${x}" cy="${y}" r="4" fill="${c}"/>`;
+G.setup({id:'checkers',name:'Checkers',modes:['bot','local','online'],sides:['Red','White'],rated:true,
+ how:[{t:'Move forward',p:'Pieces move one square diagonally forward on the dark squares. Red goes first.',svg:`<svg viewBox="0 0 40 40">${B+P(5,35,'#d6301f')}<path d="M8 32l5-5" stroke="#f6b82e" stroke-width="1.5"/></svg>`},
+  {t:'Jump to capture',p:'Jump over an opponent piece into the empty square behind it to capture it. If you can capture, you must. Keep jumping if you can.',svg:`<svg viewBox="0 0 40 40">${B+P(5,35,'#d6301f')+P(15,25,'#efe6d2')}<path d="M7 33l15-15" stroke="#f6b82e" stroke-width="1.5"/></svg>`},
+  {t:'Crown a king',p:'Reach the far side and your piece becomes a king. Kings move and jump forward and backward. Win by taking every piece or leaving your opponent with no moves.',svg:`<svg viewBox="0 0 40 40">${B+P(15,5,'#d6301f')}<path d="M12 7l-1-4 2 1.5 2-2.5 2 2.5 2-1.5-1 4z" fill="#f6b82e"/></svg>`}],
+ start(o){b=Array(64).fill(0);for(let i=0;i<64;i++)if(((i>>3)+(i&7))%2){if(i<24)b[i]=3;else if(i>=40)b[i]=1}t=0;quiet=0;sel=[];last=[];flip=G.mode==='bot'||G.mode==='online'?G.me===1:false;draw();o.moves.forEach(m=>play(m,false));G.say(G.net&&G.net.wait?'Waiting for your friend to join…':mine()?'Your turn':'Waiting…');bot()},
+ remote(m){play(m,false)},mine,turn:()=>t});
+b=Array(64).fill(0);for(let i=0;i<64;i++)if(((i>>3)+(i&7))%2){if(i<24)b[i]=3;else if(i>=40)b[i]=1}t=0;draw();
+}</script>
+</body></html>

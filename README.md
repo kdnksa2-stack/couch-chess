@@ -1,15 +1,21 @@
-# Gchess.dev
+# Playora
 
-Chess in the browser with a coach that rates and explains every move, then reviews your game.
-Play the computer at five levels, a friend on the same screen, or a friend online with a 6-character invite code. Accounts need only a username and a password, no email.
+Free games in the browser, installable as an app, and playable offline.
+
+- **Board games:** Chess (with a move-rating coach), Checkers, Connect Four, Reversi, Ludo
+- **Learn English:** Letter Hive, Daily lessons (for Arabic speakers), Word guess, Spelling bee (Classic and Party)
+- **Quick games:** Tic-tac-toe, Memory cards, Snake, Rock paper scissors
+
+Most games can be played against the computer, with a friend on the same device, or with a friend online using a 6-character invite code.
+Accounts are optional and need only a username and password. Ratings come with ranks: Regular, Platinum, Champion, Grandmaster and Mythical.
 
 ## Put it online (free)
 
 1. Sign in at [dash.cloudflare.com](https://dash.cloudflare.com) and open **Workers & Pages**.
 2. Create an application and import this GitHub repository.
-3. Keep the settings as they are and press **Deploy**. The accounts database is created for you.
+3. Keep the settings and press **Deploy**. The database is created for you.
 
-The site gets an address like `couch-chess.<your-name>.workers.dev`. Every later push to `main` updates it.
+Every push to `main` updates the site.
 
 ## Run it on your computer
 
@@ -20,12 +26,15 @@ npm run dev
 
 ## What is where
 
-- `public/index.html`: the whole game, the sign-in screens, the privacy policy and the terms
-- `src/worker.js`: accounts, sign-in, saved games and online games
-- `src/engine.js`: chess rules, used by the server to check online moves
-- `wrangler.jsonc`: hosting settings
+- `public/index.html`: home page with featured slides and all games
+- `public/chess.html`: chess
+- `public/games/`: every other game
+- `public/common.js`, `public/common.css`: shared header, sign in, modes, How to play, invite codes, ratings
+- `public/rules.html`, `public/legal.html`: rulebook, privacy policy and terms
+- `public/sw.js`, `public/manifest.webmanifest`: app install and offline support
+- `src/worker.js`: accounts, ratings, saved progress and online games
+- `src/engine.js`: chess rules, used by the server to check online chess moves
 
-Passwords are stretched in the browser (PBKDF2, 600,000 rounds) before they are sent, then salted and hashed again on the server.
-There is no password reset, because no email is kept.
+Passwords are stretched in the browser (PBKDF2, 600,000 rounds) and salted and hashed again on the server. There is no password reset, because no email is kept.
 
-Fonts: Grandstander and Nunito Sans, SIL Open Font License.
+Fonts: Grandstander and Nunito Sans (SIL Open Font License). Word list for Word guess: an-array-of-english-words (MIT).

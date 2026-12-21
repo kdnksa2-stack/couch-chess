@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Reversi · Playora</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/logo.jpg"><link rel="stylesheet" href="/common.css">
+<style>
+#board{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;width:min(94vw,560px);aspect-ratio:1;padding:8px;background:#0c3d24;border-radius:14px;box-shadow:0 0 0 4px #3b2a1a}
+.q{background:#1f7a4a;border-radius:4px;padding:0;min-height:0;position:relative}
+.q i{position:absolute;inset:9%;border-radius:50%;transition:transform .3s}.q i.p1{background:radial-gradient(circle at 35% 30%,#555,#111 70%)}.q i.p2{background:radial-gradient(circle at 35% 30%,#fff,#ddd 70%)}
+.q i.flip{animation:fl .4s}@keyframes fl{50%{transform:scaleX(0)}}
+.q.ok::after{content:"";position:absolute;inset:38%;border-radius:50%;background:#ffffff55}.q.last{box-shadow:inset 0 0 0 3px #f6b82e}
+.cnt{display:flex;gap:16px;font-weight:800;font-size:18px}.cnt b{display:inline-block;width:16px;height:16px;border-radius:50%;vertical-align:-2px;margin-right:6px}
+</style></head><body>
+<main class="wrap game"><section class="stage"><div class="bar" data-bar="1"><span></span></div><div id="board" role="grid" aria-label="Reversi board"></div><div class="bar" data-bar="0"><span></span></div><div class="cnt" id="cnt"></div></section>
+<aside class="side"><div class="panel" id="setup"></div><div class="panel"><p class="msg" id="msg" aria-live="polite">Pick a mode and press Start.</p><button id="rs">Resign</button></div></aside></main>
+<script src="/common.js"></script>
+<script>{
+const $=i=>document.getElementById(i),D=[-9,-8,-7,-1,1,7,8,9];
+let b,t,last=-1,flips=[];
+const mine=()=>G.mode==='local'||t===G.me;
+const W=[100,-20,10,5,5,10,-20,100,-20,-50,-2,-2,-2,-2,-50,-20,10,-2,1,1,1,1,-2,10,5,-2,1,0,0,1,-2,5,5,-2,1,0,0,1,-2,5,10,-2,1,1,1,1,-2,10,-20,-50,-2,-2,-2,-2,-50,-20,100,-20,10,5,5,10,-20,100];
+function caps(bb,i,p){if(bb[i])return[];const o=[];for(const d of D){const run=[];let j=i;while(true){const x=j%8;j+=d;if(j<0||j>63||Math.abs((j%8)-x)>1)break;if(bb[j]===2-p)run.push(j);else{if(bb[j]===p+1&&run.length)o.push(...run);break}}}return o}
+const moves=(bb,p)=>{const m=[];for(let i=0;i<64;i++)if(caps(bb,i,p).length)m.push(i);return m};
+function draw(){const ok=G.ended||!mine()?[]:moves(b,t);$('board').innerHTML=b.map((v,i)=>`<button class="q${ok.includes(i)?' ok':''}${i===last?' last':''}" data-i="${i}" aria-label="${'abcdefgh'[i%8]}${8-(i>>3)}${v?', '+['','black','white'][v]:''}">${v?`<i class="p${v}${flips.includes(i)?' flip':''}"></i>`:''}</button>`).join('');
+ const n=p=>b.filter(x=>x===p).length;$('cnt').innerHTML=`<span><b style="background:#111;box-shadow:0 0 0 1px #888"></b>${n(1)}</span><span><b style="background:#eee"></b>${n(2)}</span>`}
+function play(m,send){if(m==='p'){t^=1}else{const i=+m,c=caps(b,i,t);b[i]=t+1;c.forEach(j=>b[j]=t+1);flips=c;last=i;t^=1}if(send)G.send(String(m));
+ const a=moves(b,t).length,z=moves(b,t^1).length;
+ if(!a&&!z){const x=b.filter(v=>v===1).length,y=b.filter(v=>v===2).length;draw();G.finish(x===y?null:x>y?0:1,`${x} to ${y}`);return}
+ draw();G.bars();
+ if(!a){G.say((G.mode==='local'?['Black','White'][t]:mine()?'You have':'Your opponent has')+' no moves, so the turn passes.');if(mine()||G.mode==='bot'&&t!==G.me)setTimeout(()=>{if(!G.ended&&(G.mode!=='online'||mine()))play('p',true),bot()},1100);return}
+ G.say(mine()?(G.mode==='local'?['Black','White'][t]+' to play':'Your turn. Dots show where you can play.'):'Waiting…')}
+// computer: alpha-beta with corner-loving square values
+function ev(bb,p){let s=0;for(let i=0;i<64;i++)if(bb[i])s+=(bb[i]===p+1?1:-1)*W[i];return s+5*(moves(bb,p).length-moves(bb,p^1).length)}
+function ab(bb,d,al,be,p){const ms=moves(bb,p);if(!d)return ev(bb,p);if(!ms.length)return moves(bb,p^1).length?-ab(bb,d-1,-be,-al,p^1):Math.sign(ev(bb,p))*1e5;
+ for(const i of ms){const c=caps(bb,i,p),n=bb.slice();n[i]=p+1;c.forEach(j=>n[j]=p+1);const s=-ab(n,d-1,-be,-al,p^1);if(s>al)al=s;if(al>=be)break}return al}
+function bot(){if(G.mode!=='bot'||G.ended||t===G.me)return;const ms=moves(b,t);if(!ms.length)return;setTimeout(()=>{if(G.ended)return;let pick=ms[0],top=-1e9;
+ if(Math.random()<[0,.4,.1,0][G.level])pick=ms[Math.random()*ms.length|0];else for(const i of ms){const c=caps(b,i,t),n=b.slice();n[i]=t+1;c.forEach(j=>n[j]=t+1);const s=-ab(n,[0,0,2,4][G.level],-1e9,1e9,t^1);if(s>top){top=s;pick=i}}
+ play(pick,true);bot()},450)}
+$('board').onclick=e=>{const q=e.target.closest('.q');if(!q||G.ended||!mine()||(G.net&&G.net.wait))return;const i=+q.dataset.i;if(!caps(b,i,t).length)return;play(i,true);bot()};
+$('rs').onclick=()=>G.resign();
+const s=(x,y,c)=>`<circle cx="${x}" cy="${y}" r="4" fill="${c}" stroke="#000" stroke-width=".5"/>`,K='#111',Wh='#eee',bg='<rect width="40" height="40" rx="3" fill="#1f7a4a"/>';
+G.setup({id:'reversi',name:'Reversi',modes:['bot','local','online'],sides:['Black','White'],rated:true,
+ how:[{t:'Trap a line',p:'Place a disc so that one or more lines of your opponent\'s discs are trapped between it and another of your discs.',svg:`<svg viewBox="0 0 40 40">${bg+s(8,20,K)+s(18,20,Wh)+s(28,20,Wh)}<circle cx="38" cy="20" r="4" fill="none" stroke="#f6b82e" stroke-dasharray="2"/></svg>`},
+  {t:'Flip them',p:'Every trapped disc flips to your color. Lines can go across, down or diagonally.',svg:`<svg viewBox="0 0 40 40">${bg+s(6,20,K)+s(16,20,K)+s(26,20,K)+s(36,20,K)}</svg>`},
+  {t:'Most discs wins',p:'If you cannot flip anything, your turn passes. When nobody can move, whoever has more discs wins. Corners can never be flipped, so they are strong.',svg:`<svg viewBox="0 0 40 40">${bg+s(5,5,K)+s(35,5,K)+s(5,35,K)+s(35,35,Wh)}</svg>`}],
+ start(o){b=Array(64).fill(0);b[27]=b[36]=2;b[28]=b[35]=1;t=0;last=-1;flips=[];draw();o.moves.forEach(m=>play(m,false));G.say(G.net&&G.net.wait?'Waiting for your friend to join…':mine()?'Your turn. Dots show where you can play.':'Waiting…');bot()},
+ remote(m){play(m,false)},mine,turn:()=>t});
+b=Array(64).fill(0);b[27]=b[36]=2;b[28]=b[35]=1;t=0;draw();
+}</script>
+</body></html>

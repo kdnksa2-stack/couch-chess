@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Letter Hive · Playora</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/logo.jpg"><link rel="stylesheet" href="/common.css">
+<style>
+#hv{width:min(94vw,600px);height:auto;display:block}
+#hv .h{cursor:pointer}#hv .h:hover polygon{filter:brightness(1.15)}#hv text{font:800 15px "Nunito Sans",system-ui;pointer-events:none}
+.teams{display:flex;gap:8px;flex-wrap:wrap}.teams span{padding:5px 12px;border-radius:8px;font-weight:800;color:#111}.teams span.on{outline:3px solid var(--ink)}
+#qd .L{font:800 64px/1 Grandstander,system-ui;text-align:center}#qd .Q{font-size:20px;text-align:center;margin:0}#qd .A{font:800 28px Grandstander,system-ui;text-align:center;color:var(--sun);margin:0}
+.btg{background:#3f9e4d;color:#fff}.bto{background:#f08a24;color:#111}
+</style></head><body>
+<main class="wrap game"><section class="stage"><div class="teams" id="tm"></div><svg id="hv" viewBox="0 0 330 300" role="img" aria-label="Letter Hive board"></svg></section>
+<aside class="side"><div class="panel" id="setup"></div><div class="panel"><p class="msg" id="msg" aria-live="polite">Make two teams and press Start. One person reads the clues.</p></div></aside></main>
+<dialog id="qd" aria-label="Clue"><div><div class="L" id="qL"></div><p class="Q" id="qQ"></p><p class="A" id="qA" hidden></p><button id="qs">Show answer</button><div class="row"><button class="btg" id="qg">Green got it</button><button class="bto" id="qo">Orange got it</button></div><button id="qn">Nobody, next clue</button><button id="qx">Close</button></div></dialog>
+<script src="/common.js"></script>
+<script>{
+const $=i=>document.getElementById(i);
+// clues: the answer starts with the letter
+const Q={A:[['A red or green fruit that grows on trees','Apple'],['A flying machine with wings that carries passengers','Airplane'],['The month after March','April']],
+B:[['A long yellow fruit that monkeys love','Banana'],['You read it, and it has pages','Book'],['You ride it with two wheels and pedals','Bicycle']],
+C:[['A pet that says meow','Cat'],['A sweet brown treat made from cocoa','Chocolate'],['You sit on it','Chair']],
+D:[['A pet that barks','Dog'],['The meal you eat in the evening','Dinner'],['A doctor for your teeth','Dentist']],
+E:[['The largest land animal, with a trunk','Elephant'],['The planet we live on','Earth'],['Birds lay these, and you can fry them','Egg']],
+F:[['A pet that swims in a bowl','Fish'],['The day after Thursday','Friday'],['You eat with it, next to the knife','Fork']],
+G:[['An animal with a very long neck','Giraffe'],['A place where flowers and vegetables grow','Garden'],['The color of grass','Green']],
+H:[['You wear it on your head','Hat'],['A building where a family lives','House'],['Sick people go here to get better','Hospital']],
+I:[['Frozen water','Ice'],['Land with water all around it','Island'],['A small animal with six legs, like an ant','Insect']],
+J:[['A sweet fruit spread for bread','Jam'],['The month after June','July'],['A puzzle with many pieces that fit together','Jigsaw']],
+K:[['It opens a lock','Key'],['A toy that flies in the wind on a string','Kite'],['The room where food is cooked','Kitchen']],
+L:[['The king of the jungle','Lion'],['A sour yellow fruit','Lemon'],['The meal in the middle of the day','Lunch']],
+M:[['It shines in the sky at night','Moon'],['A white drink that comes from cows','Milk'],['The day after Sunday','Monday']],
+N:[['The part of your face you smell with','Nose'],['The month before December','November'],['Birds build this to lay their eggs in','Nest']],
+O:[['A huge body of salt water','Ocean'],['A round citrus fruit, also a color','Orange'],['A bird that hoots at night','Owl']],
+P:[['You write with it, and it has ink','Pen'],['A bird that can copy words people say','Parrot'],['A round food with cheese and tomato on top','Pizza']],
+Q:[['The wife of a king','Queen'],['Not loud','Quiet'],['Something you ask','Question']],
+R:[['Water falling from clouds','Rain'],['A flower, often red, with thorns','Rose'],['A colorful arch in the sky after rain','Rainbow']],
+S:[['It gives us light and heat in the day','Sun'],['A long animal with no legs','Snake'],['The season after spring','Summer']],
+T:[['A big wild cat with stripes','Tiger'],['A tall plant with a trunk and leaves','Tree'],['The day after Monday','Tuesday']],
+U:[['You open it when it rains','Umbrella'],["Your mother's or father's brother",'Uncle'],['A horse in stories with one horn','Unicorn']],
+V:[['A musical instrument played with a bow','Violin'],['A mountain that can erupt with lava','Volcano'],['A doctor for animals','Vet']],
+W:[['It tells the time on your wrist','Watch'],['The season after autumn','Winter'],['A huge sea animal that breathes air','Whale']],
+Y:[['The color of a banana','Yellow'],['The day before today','Yesterday'],['Twelve months','Year']],
+Z:[['An animal with black and white stripes','Zebra'],['The number before one','Zero'],['A place where you can see wild animals','Zoo']]};
+const N=5,R=30,HW=Math.sqrt(3)*R,GREEN='#3f9e4d',ORANGE='#f08a24';
+let L=[],own=[],turn=0,used={},pick=-1;
+const xy=i=>{const r=Math.floor(i/N),c=i%N;return[40+HW/2+c*HW+(r%2)*HW/2,42+r*R*1.5]};
+function nb(i){const r=Math.floor(i/N),c=i%N,o=r%2?[[-1,0],[-1,1],[0,-1],[0,1],[1,0],[1,1]]:[[-1,-1],[-1,0],[0,-1],[0,1],[1,-1],[1,0]];return o.map(([dr,dc])=>[r+dr,c+dc]).filter(([y,x])=>y>=0&&y<N&&x>=0&&x<N).map(([y,x])=>y*N+x)}
+// Green links left to right, Orange links top to bottom
+function won(t){const st=[],seen=new Set();for(let i=0;i<N*N;i++)if(own[i]===t+1&&(t?i<N:i%N===0)){st.push(i);seen.add(i)}while(st.length){const i=st.pop();if(t?i>=N*(N-1):i%N===N-1)return true;for(const j of nb(i))if(own[j]===t+1&&!seen.has(j)){seen.add(j);st.push(j)}}return false}
+function draw(){let s=`<rect x="8" y="10" width="10" height="${N*R*1.5}" rx="5" fill="${GREEN}"/><rect x="312" y="10" width="10" height="${N*R*1.5}" rx="5" fill="${GREEN}"/><rect x="40" y="0" width="250" height="8" rx="4" fill="${ORANGE}"/><rect x="40" y="${N*R*1.5+20}" width="250" height="8" rx="4" fill="${ORANGE}"/>`;
+ L.forEach((ch,i)=>{const[x,y]=xy(i),pts=[...Array(6)].map((_,k)=>{const a=Math.PI/180*(60*k-30);return`${(x+R*.96*Math.cos(a)).toFixed(1)},${(y+R*.96*Math.sin(a)).toFixed(1)}`}).join(' ');
+  s+=`<g class="h" data-i="${i}" role="button" aria-label="Letter ${ch}"><polygon points="${pts}" fill="${own[i]===1?GREEN:own[i]===2?ORANGE:'#f4efe4'}" stroke="#222" stroke-width="2"/><text x="${x}" y="${y+5.5}" text-anchor="middle" fill="${own[i]?'#fff':'#222'}">${ch}</text></g>`});
+ $('hv').innerHTML=s;$('tm').innerHTML=`<span style="background:${GREEN}" class="${turn===0?'on':''}">Green: links left and right</span><span style="background:${ORANGE}" class="${turn===1?'on':''}">Orange: links top and bottom</span>`}
+function ask(i){pick=i;const ch=L[i],k=(used[ch]||0)%Q[ch].length,[q,a]=Q[ch][k];$('qL').textContent=ch;$('qQ').textContent=q;$('qA').textContent=a;$('qA').hidden=true;$('qs').hidden=false;$('qd').showModal()}
+$('hv').onclick=e=>{const g=e.target.closest('.h');if(!g||G.ended||!L.length)return;const i=+g.dataset.i;if(own[i])return;ask(i)};
+$('qs').onclick=()=>{$('qA').hidden=false;$('qs').hidden=true};
+const give=t=>{own[pick]=t+1;used[L[pick]]=(used[L[pick]]||0)+1;turn=t;$('qd').close();draw();if(won(t))return G.finish(t,(t?'Orange':'Green')+' linked their sides');G.say(`${t?'Orange':'Green'} took ${L[pick]} and picks the next letter.`)};
+$('qg').onclick=()=>give(0);$('qo').onclick=()=>give(1);
+$('qn').onclick=()=>{used[L[pick]]=(used[L[pick]]||0)+1;ask(pick)};$('qx').onclick=()=>$('qd').close();
+G.setup({id:'hive',name:'Letter Hive',modes:['local'],names:t=>t?'Orange':'Green',
+ how:[{t:'Two teams',p:'Split into Green and Orange. One person is the host and reads the clues out loud.',svg:''},
+  {t:'Pick a letter',p:'Tap a letter. The host reads a clue. The answer starts with that letter. The first team to shout the right answer wins that hexagon.',svg:''},
+  {t:'Link your sides',p:'Green wants a chain of green hexagons from the left side to the right side. Orange wants a chain from top to bottom. Block the other team!',svg:''},
+  {t:'Stuck?',p:'Tap "Show answer" to see it, or "Nobody, next clue" for a different clue with the same letter.',svg:''}],
+ start(){L=Object.keys(Q).sort(()=>Math.random()-.5);own=Array(N*N).fill(0);used={};turn=Math.random()<.5?0:1;draw();G.say(`${turn?'Orange':'Green'} picks the first letter.`)},
+ remote(){},mine:()=>true,turn:()=>turn});
+L=Object.keys(Q);own=Array(N*N).fill(0);draw();
+}</script>
+</body></html>

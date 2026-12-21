@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Snake · Playora</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/logo.jpg"><link rel="stylesheet" href="/common.css">
+<style>
+#cv{width:min(94vw,520px);aspect-ratio:1;border-radius:14px;background:#0d1a10;touch-action:none;display:block}
+.pad{display:grid;grid-template-columns:repeat(3,64px);gap:6px;justify-content:center}.pad button{height:56px;font-size:22px}
+.sc{display:flex;gap:10px;font-weight:800}.sc span{padding:4px 10px;border-radius:8px;background:var(--card)}
+</style></head><body>
+<main class="wrap game"><section class="stage"><div class="sc"><span id="s">Score 0</span><span id="hi">Best 0</span></div><canvas id="cv" width="520" height="520" aria-label="Snake game"></canvas>
+<div class="pad"><span></span><button data-d="0,-1" aria-label="Up">▲</button><span></span><button data-d="-1,0" aria-label="Left">◀</button><button id="pz" aria-label="Pause">II</button><button data-d="1,0" aria-label="Right">▶</button><span></span><button data-d="0,1" aria-label="Down">▼</button><span></span></div></section>
+<aside class="side"><div class="panel" id="setup"></div><div class="panel"><p class="msg" id="msg" aria-live="polite">Press Start. Use the arrow keys, swipe, or the buttons.</p></div></aside></main>
+<script src="/common.js"></script>
+<script>{
+const $=i=>document.getElementById(i),N=20,cv=$('cv'),g=cv.getContext('2d'),Z=cv.width/N;
+let sn=[],dir=[1,0],q=[],food=[0,0],score=0,run=false,pause=false,tm=0,speed=140;
+const best=()=>G.store.get('gchess-snake-best',0);
+function place(){do food=[Math.random()*N|0,Math.random()*N|0];while(sn.some(([x,y])=>x===food[0]&&y===food[1]))}
+function paint(){g.fillStyle='#0d1a10';g.fillRect(0,0,cv.width,cv.height);g.fillStyle='#12241a';for(let x=0;x<N;x++)for(let y=0;y<N;y++)if((x+y)%2)g.fillRect(x*Z,y*Z,Z,Z);
+ g.fillStyle='#e5392b';g.beginPath();g.arc(food[0]*Z+Z/2,food[1]*Z+Z/2,Z*.38,0,7);g.fill();
+ sn.forEach(([x,y],i)=>{g.fillStyle=i?`hsl(${130-i},65%,${48-Math.min(i,20)/2}%)`:'#7be08a';g.beginPath();g.roundRect(x*Z+1,y*Z+1,Z-2,Z-2,6);g.fill()});
+ if(sn.length){const[x,y]=sn[0];g.fillStyle='#111';g.beginPath();g.arc(x*Z+Z/2+dir[0]*4-dir[1]*4,y*Z+Z/2+dir[1]*4-dir[0]*4,2.4,0,7);g.arc(x*Z+Z/2+dir[0]*4+dir[1]*4,y*Z+Z/2+dir[1]*4+dir[0]*4,2.4,0,7);g.fill()}
+ $('s').textContent='Score '+score;$('hi').textContent='Best '+Math.max(best(),score)}
+function step(){if(!run||pause)return;if(q.length){const d=q.shift();if(d[0]!==-dir[0]||d[1]!==-dir[1])dir=d}
+ const h=[sn[0][0]+dir[0],sn[0][1]+dir[1]];
+ if(h[0]<0||h[1]<0||h[0]>=N||h[1]>=N||sn.some(([x,y])=>x===h[0]&&y===h[1])){run=false;const b=best();if(score>b){G.store.set('gchess-snake-best',score);G.progress.set('snake-best',score)}paint();return G.finish(0,`You scored ${score}.${score>b?' New best!':' Best: '+b}`)}
+ sn.unshift(h);if(h[0]===food[0]&&h[1]===food[1]){score++;place();speed=Math.max(60,140-score*3)}else sn.pop();paint();tm=setTimeout(step,speed)}
+const turn=d=>{if(run)q.length<3&&q.push(d)};
+addEventListener('keydown',e=>{const d={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],w:[0,-1],s:[0,1],a:[-1,0],d:[1,0]}[e.key];if(d&&run){e.preventDefault();turn(d)}if(e.key===' '&&run){e.preventDefault();$('pz').click()}});
+document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>turn(b.dataset.d.split(',').map(Number)));
+$('pz').onclick=()=>{if(!run)return;pause=!pause;$('pz').textContent=pause?'▶':'II';G.say(pause?'Paused.':'Go!');if(!pause)step()};
+let sx,sy;cv.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY});cv.addEventListener('pointerup',e=>{const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.max(Math.abs(dx),Math.abs(dy))<20)return;turn(Math.abs(dx)>Math.abs(dy)?[Math.sign(dx),0]:[0,Math.sign(dy)])});
+G.setup({id:'snake',name:'Snake',modes:['solo'],soloTitle:'Game over',
+ how:[{t:'Steer the snake',p:'Use the arrow keys, swipe on the board, or tap the buttons to turn.',svg:''},{t:'Eat and grow',p:'Each red fruit makes you longer and a little faster.',svg:''},{t:'Do not crash',p:'Hitting a wall or your own tail ends the game. Beat your best score.',svg:''}],
+ start(){clearTimeout(tm);sn=[[8,10],[7,10],[6,10]];dir=[1,0];q=[];score=0;speed=140;pause=false;run=true;place();paint();G.say('Go!');tm=setTimeout(step,400)},
+ remote(){},mine:()=>true,turn:()=>0});
+G.onAuth(async u=>{if(u){const v=await G.progress.get('snake-best',0);if(v>best())G.store.set('gchess-snake-best',v);paint()}});
+sn=[[8,10],[7,10],[6,10]];place();paint();
+}</script>
+</body></html>

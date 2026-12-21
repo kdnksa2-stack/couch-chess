@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Tic-tac-toe · Playora</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/logo.jpg"><link rel="stylesheet" href="/common.css">
+<style>
+#board{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:min(92vw,440px);aspect-ratio:1}
+.c{aspect-ratio:1;border-radius:16px;background:var(--card);padding:14%;min-height:0}.c svg{width:100%;height:100%;display:block}
+.c.w{background:#f6b82e33}.c svg *{stroke-dasharray:200;animation:dr .35s ease-out}@keyframes dr{from{stroke-dashoffset:200}to{stroke-dashoffset:0}}
+</style></head><body>
+<main class="wrap game"><section class="stage"><div class="bar" data-bar="1"><span></span></div><div id="board" role="grid" aria-label="Tic-tac-toe board"></div><div class="bar" data-bar="0"><span></span></div></section>
+<aside class="side"><div class="panel" id="setup"></div><div class="panel"><p class="msg" id="msg" aria-live="polite">Pick a mode and press Start.</p><button id="rs">Resign</button></div></aside></main>
+<script src="/common.js"></script>
+<script>{
+const $=i=>document.getElementById(i),L=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const ART=['','<svg viewBox="0 0 10 10"><path d="M2 2l6 6M8 2l-6 6" stroke="#ff5a45" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>','<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="3.2" stroke="#f6b82e" stroke-width="1.6" fill="none"/></svg>'];
+let b=Array(9).fill(0),t=0,line=null;
+const win=b=>L.find(l=>b[l[0]]&&b[l[0]]===b[l[1]]&&b[l[0]]===b[l[2]]);
+const mine=()=>G.mode==='local'||t===G.me;
+function draw(){$('board').innerHTML=b.map((v,i)=>`<button class="c${line&&line.includes(i)?' w':''}" data-i="${i}" aria-label="Square ${i+1}, ${v?['','X','O'][v]:'empty'}">${ART[v]}</button>`).join('')}
+function put(i,send){b[i]=t+1;t^=1;if(send)G.send(String(i));line=win(b);draw();
+ if(line)G.finish(b[line[0]]-1,'Three in a row');else if(b.every(x=>x))G.finish(null,'The board is full');else G.say(mine()?(G.mode==='local'?['X','O'][t]+' to play':'Your turn'):'Waiting for '+(G.mode==='bot'?'the computer':'your friend')+'…');G.bars()}
+// computer: perfect play on Hard, some random moves on easier levels
+function best(bb,p){const w=win(bb);if(w)return{s:bb[w[0]]===p+1?1:-1};const free=bb.map((v,i)=>v?-1:i).filter(i=>i>=0);if(!free.length)return{s:0};
+ let top={s:-2};for(const i of free){bb[i]=p+1;const s=-best(bb,p^1).s;bb[i]=0;if(s>top.s)top={s,i}}return top}
+function bot(){if(G.mode!=='bot'||G.ended||t===G.me)return;const free=b.map((v,i)=>v?-1:i).filter(i=>i>=0);
+ const i=Math.random()<[0,.65,.25,0][G.level]?free[Math.random()*free.length|0]:best(b.slice(),t).i;setTimeout(()=>{if(!G.ended)put(i,true)},450)}
+$('board').onclick=e=>{const c=e.target.closest('.c');if(!c||G.ended)return;const i=+c.dataset.i;if(b[i]||!mine()||(G.net&&G.net.wait))return;put(i,true);bot()};
+$('rs').onclick=()=>G.resign();
+G.setup({id:'ttt',name:'Tic-tac-toe',modes:['bot','local','online'],sides:['X','O'],rated:true,
+ how:[{t:'Take turns',p:'X goes first. Players take turns putting their mark in an empty square.',svg:'<svg viewBox="0 0 30 30"><path d="M10 0v30M20 0v30M0 10h30M0 20h30" stroke="#777" stroke-width=".8"/><path d="M2.5 2.5l5 5m0-5l-5 5" stroke="#ff5a45" stroke-width="1.4"/><circle cx="15" cy="15" r="2.8" stroke="#f6b82e" stroke-width="1.4" fill="none"/></svg>'},
+  {t:'Get three in a row',p:'Line up three of your marks across, down or diagonally to win.',svg:'<svg viewBox="0 0 30 30"><path d="M10 0v30M20 0v30M0 10h30M0 20h30" stroke="#777" stroke-width=".8"/><g stroke="#ff5a45" stroke-width="1.4"><path d="M2.5 2.5l5 5m0-5l-5 5M12.5 12.5l5 5m0-5l-5 5M22.5 22.5l5 5m0-5l-5 5"/></g><path d="M2 2l26 26" stroke="#f6b82e" stroke-width=".8"/></svg>'},
+  {t:'Block your opponent',p:'If the board fills up and nobody has three in a row, the game is a draw.',svg:''}],
+ start(o){b=Array(9).fill(0);t=0;line=null;draw();o.moves.forEach(m=>put(+m,false));G.say(G.mode==='online'&&G.net&&G.net.wait?'Waiting for your friend to join…':mine()?'Your turn':'Waiting…');bot()},
+ remote(m){put(+m,false)},mine,turn:()=>t});
+draw();
+}</script>
+</body></html>

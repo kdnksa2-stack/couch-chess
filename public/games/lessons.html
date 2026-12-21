@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Daily lessons · Playora</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/logo.jpg"><link rel="stylesheet" href="/common.css">
+<style>
+.ar{font-family:"Noto Naskh Arabic","Geeza Pro","Segoe UI",Tahoma,sans-serif;direction:rtl}
+.top2{display:flex;gap:10px;align-items:center;font-weight:800;width:min(94vw,600px)}.top2 span{padding:5px 12px;border-radius:10px;background:var(--card)}
+.path{display:grid;gap:18px;width:min(94vw,600px)}.unit{background:var(--card);border-radius:20px;padding:16px;display:grid;gap:12px}
+.unit h3{font-size:20px}.unit .ar{color:var(--mute);font-size:17px}.dots3{display:flex;gap:14px;justify-content:center}
+.dots3 button{width:64px;height:64px;border-radius:50%;font:800 20px Grandstander,system-ui;background:var(--soft);box-shadow:0 5px 0 #0006}.dots3 button.done{background:var(--hot);color:#1b2600}.dots3 button.now{background:var(--sun);color:#241800;animation:bob 1.2s ease-in-out infinite alternate}@keyframes bob{to{transform:translateY(-4px)}}
+.lesson{width:min(94vw,600px);display:grid;gap:16px}.prog{height:14px;border-radius:7px;background:var(--soft);overflow:hidden}.prog i{display:block;height:100%;background:var(--hot);transition:width .3s}
+.pr{font:800 24px Grandstander,system-ui}.say{display:flex;gap:10px;align-items:center;font-size:28px;font-weight:800}.say button{width:52px;padding:0}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.opts button{min-height:64px;font-size:19px;background:var(--card);box-shadow:0 4px 0 var(--soft);border:2px solid var(--soft)}
+.opts button.sel{border-color:var(--sun)}.opts button.ok{background:#3f9e4d;color:#fff}.opts button.no{background:#c9453a;color:#fff}.opts button.gone{visibility:hidden}
+.tiles{display:flex;flex-wrap:wrap;gap:8px;min-height:56px;padding:8px;border-bottom:2px solid var(--soft)}.tiles button{min-height:46px;font-size:18px;box-shadow:0 3px 0 var(--soft)}
+.fb{border-radius:16px;padding:14px;font-weight:800;font-size:18px}.fb.ok{background:#3f9e4d33;color:#7bd58a}.fb.no{background:#c9453a33;color:#ff9a8f}
+#typ{font-size:20px}
+</style></head><body>
+<main class="wrap game"><section class="stage" id="main"></section>
+<aside class="side"><div class="panel" id="setup"></div><div class="panel"><p class="msg" id="msg" aria-live="polite">Learn English one short lesson a day.</p></div></aside></main>
+<script src="/common.js"></script>
+<script>{
+const $=i=>document.getElementById(i),esc=G.esc;
+// units: [English, Arabic] words, then [English sentence, Arabic sentence]
+const U=[{n:'Greetings',a:'التحيات',w:[['hello','مرحبا'],['goodbye','مع السلامة'],['thank you','شكرا'],['please','من فضلك'],['yes','نعم'],['no','لا'],['good morning','صباح الخير'],['good night','تصبح على خير']],s:[['Good morning, teacher','صباح الخير يا معلم'],['Thank you very much','شكرا جزيلا'],['My name is Sara','اسمي سارة']]},
+{n:'Family',a:'العائلة',w:[['mother','أم'],['father','أب'],['brother','أخ'],['sister','أخت'],['grandmother','جدة'],['grandfather','جد'],['baby','طفل رضيع'],['family','عائلة']],s:[['This is my mother','هذه أمي'],['I have one brother','عندي أخ واحد'],['My family is big','عائلتي كبيرة']]},
+{n:'Food',a:'الطعام',w:[['bread','خبز'],['water','ماء'],['milk','حليب'],['apple','تفاحة'],['rice','أرز'],['chicken','دجاج'],['egg','بيضة'],['juice','عصير']],s:[['I drink water','أنا أشرب الماء'],['I eat an apple','أنا آكل تفاحة'],['The rice is hot','الأرز ساخن']]},
+{n:'Colors',a:'الألوان',w:[['red','أحمر'],['blue','أزرق'],['green','أخضر'],['yellow','أصفر'],['black','أسود'],['white','أبيض'],['orange','برتقالي'],['pink','وردي']],s:[['The sky is blue','السماء زرقاء'],['The car is red','السيارة حمراء'],['I like green','أحب اللون الأخضر']]},
+{n:'Numbers',a:'الأرقام',w:[['one','واحد'],['two','اثنان'],['three','ثلاثة'],['four','أربعة'],['five','خمسة'],['six','ستة'],['seven','سبعة'],['ten','عشرة']],s:[['I have two cats','عندي قطتان'],['She is ten years old','عمرها عشر سنوات'],['Three apples, please','ثلاث تفاحات من فضلك']]},
+{n:'Animals',a:'الحيوانات',w:[['cat','قطة'],['dog','كلب'],['bird','طائر'],['fish','سمكة'],['horse','حصان'],['camel','جمل'],['lion','أسد'],['cow','بقرة']],s:[['The cat is small','القطة صغيرة'],['The camel is tall','الجمل طويل'],['I see a bird','أرى طائرا']]},
+{n:'School',a:'المدرسة',w:[['book','كتاب'],['pen','قلم'],['teacher','معلم'],['student','طالب'],['desk','مكتب'],['bag','حقيبة'],['class','صف'],['homework','واجب منزلي']],s:[['Open your book','افتح كتابك'],['Where is my pen','أين قلمي؟'],['The teacher is kind','المعلم لطيف']]},
+{n:'Travel',a:'السفر',w:[['car','سيارة'],['bus','حافلة'],['airplane','طائرة'],['train','قطار'],['airport','مطار'],['hotel','فندق'],['ticket','تذكرة'],['map','خريطة']],s:[['Where is the airport','أين المطار؟'],['I need a ticket','أحتاج تذكرة'],['The bus is late','الحافلة متأخرة']]}];
+const PER=3,today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()},yest=()=>{const d=new Date(Date.now()-864e5);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+let P={done:0,xp:0,streak:0,last:''},ex=[],k=0,hearts=5,right=0,unit=0,ans=null,checked=false,pickA=null,matched=[];
+const shuf=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(p=>p[1]),norm=s=>s.toLowerCase().replace(/[^a-z ]/g,'').replace(/\s+/g,' ').trim();
+function speak(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.85;const v=speechSynthesis.getVoices().find(x=>/^en/.test(x.lang));if(v)u.voice=v;speechSynthesis.speak(u)}catch(e){}}
+const spk='<svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16 8a5 5 0 0 1 0 8" stroke="currentColor" stroke-width="2" fill="none"/></svg>';
+function home(){const st=P.last===today()||P.last===yest()?P.streak:0;
+ $('main').innerHTML=`<div class="top2"><span>Streak ${st} ${st===1?'day':'days'}</span><span>${P.xp} XP</span><span>${Math.min(P.done,U.length*PER)}/${U.length*PER} lessons</span></div><div class="path">${U.map((u,i)=>`<div class="unit"><h3>Unit ${i+1}: ${u.n} <span class="ar">${u.a}</span></h3><div class="dots3">${[0,1,2].map(j=>{const n=i*PER+j;return`<button data-n="${n}" class="${n<P.done?'done':n===P.done?'now':''}" ${n>P.done?'disabled':''} aria-label="Lesson ${j+1}${n<P.done?', done':''}">${n<P.done?'✓':j+1}</button>`}).join('')}</div></div>`).join('')}</div>`;
+ G.say(P.done>=U.length*PER?'You finished every unit! Replay any lesson to practise.':'Tap the glowing circle to start your next lesson.')}
+$('main').onclick=e=>{const b=e.target.closest('[data-n]');if(b&&!b.disabled)begin(+b.dataset.n)};
+// a lesson: 8 mixed exercises from one unit
+function begin(n){unit=Math.floor(n/PER);const u=U[unit],ws=shuf(u.w),lv=n%PER;hearts=5;right=0;k=0;ex=[];
+ ws.slice(0,3).forEach(w=>ex.push({t:'en2ar',w}));ws.slice(3,5).forEach(w=>ex.push({t:'ar2en',w}));ex.push({t:'listen',w:ws[5]});ex.push({t:'match',ws:shuf(u.w).slice(0,4)});
+ ex.push(lv?{t:'build',s:u.s[(lv+n)%3]}:{t:'type',w:ws[6]});if(lv===2)ex.push({t:'build',s:u.s[(n+1)%3]});ex=[ex[0],ex[3],ex[1],ex[6],ex[4],ex[2],ex[5],...ex.slice(7)];G.ended&&0;cur=n;show()}
+let cur=0;
+function others(w,side){return shuf(U[unit].w.filter(x=>x!==w)).slice(0,3).map(x=>x[side])}
+function show(){if(k>=ex.length)return finishL();const e=ex[k];ans=null;checked=false;pickA=null;matched=[];
+ let h=`<div class="top2"><button id="quit" aria-label="Leave lesson">✕</button><div class="prog" style="flex:1"><i style="width:${100*k/ex.length}%"></i></div><span>♥ ${hearts}</span></div>`;
+ if(e.t==='en2ar'){h+=`<p class="pr">What does this mean?</p><div class="say"><button id="sp">${spk}</button>${esc(e.w[0])}</div><div class="opts">${shuf([e.w[1],...others(e.w,1)]).map(o=>`<button class="ar" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;speak(e.w[0])}
+ if(e.t==='ar2en')h+=`<p class="pr">Choose the English word</p><div class="say ar">${esc(e.w[1])}</div><div class="opts">${shuf([e.w[0],...others(e.w,0)]).map(o=>`<button data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
+ if(e.t==='listen'){h+=`<p class="pr">Listen and choose what you hear</p><div class="say"><button id="sp">${spk}</button>Tap to listen</div><div class="opts">${shuf([e.w[0],...others(e.w,0)]).map(o=>`<button data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;setTimeout(()=>speak(e.w[0]),300)}
+ if(e.t==='match')h+=`<p class="pr">Match the pairs</p><div class="opts" id="mt">${shuf(e.ws).map(w=>`<button data-m="${esc(w[0])}" data-s="en">${esc(w[0])}</button>`).join('')}${shuf(e.ws).map(w=>`<button class="ar" data-m="${esc(w[0])}" data-s="ar">${esc(w[1])}</button>`).join('')}</div>`;
+ if(e.t==='build'){const ws=e.s[0].replace(/[,?.]/g,'').split(' '),extra=shuf(U[unit].w.map(w=>w[0]).filter(x=>!x.includes(' ')&&!ws.includes(x))).slice(0,2);h+=`<p class="pr">Write this in English</p><div class="say ar">${esc(e.s[1])}</div><div class="tiles" id="tl"></div><div class="tiles" id="bank" style="border:0">${shuf([...ws,...extra]).map((w,i)=>`<button data-w="${esc(w)}" data-i="${i}">${esc(w)}</button>`).join('')}</div>`}
+ if(e.t==='type')h+=`<p class="pr">Type this in English</p><div class="say ar">${esc(e.w[1])}</div><input id="typ" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Type in English">`;
+ h+=`<div id="fb"></div><button class="go" id="ck" ${e.t==='match'?'hidden':''}>Check</button>`;$('main').innerHTML=h;
+ $('quit').onclick=home;$('sp')&&($('sp').onclick=()=>speak(e.w[0]));$('ck').onclick=check;$('typ')&&($('typ').onkeydown=x=>{if(x.key==='Enter')check()});
+ document.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{if(checked)return;document.querySelectorAll('[data-o]').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');ans=b.dataset.o});
+ document.querySelectorAll('#bank button').forEach(b=>b.onclick=()=>{b.parentElement.id==='bank'?$('tl').append(b):$('bank').append(b)});
+ document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>match(b))}
+function match(b){if(b.classList.contains('ok'))return;if(!pickA||pickA.dataset.s===b.dataset.s){document.querySelectorAll('[data-m]').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');pickA=b;if(b.dataset.s==='en')speak(b.dataset.m);return}
+ if(pickA.dataset.m===b.dataset.m){[pickA,b].forEach(x=>{x.classList.remove('sel');x.classList.add('ok')});pickA=null;if(document.querySelectorAll('#mt .ok').length===8){right++;feedback(true,'All matched!')}}
+ else{hearts--;[pickA,b].forEach(x=>x.classList.add('no'));const a=pickA;setTimeout(()=>[a,b].forEach(x=>x.classList.remove('no','sel')),500);pickA=null;if(hearts<=0)out()}}
+function check(){if(checked)return next();const e=ex[k];let ok,correct;
+ if(e.t==='en2ar'){if(ans===null)return;ok=ans===e.w[1];correct=e.w[1]}
+ if(e.t==='ar2en'||e.t==='listen'){if(ans===null)return;ok=ans===e.w[0];correct=e.w[0]}
+ if(e.t==='build'){const got=[...$('tl').children].map(b=>b.dataset.w).join(' ');if(!got)return;ok=norm(got)===norm(e.s[0]);correct=e.s[0]}
+ if(e.t==='type'){const v=$('typ').value;if(!v.trim())return;ok=norm(v)===norm(e.w[0]);correct=e.w[0]}
+ document.querySelectorAll('[data-o]').forEach(b=>{if(b.dataset.o===correct)b.classList.add('ok');else if(b.dataset.o===ans&&!ok)b.classList.add('no')});
+ if(ok)right++;else hearts--;feedback(ok,ok?['Great job!','Correct!','Nice!'][Math.random()*3|0]:'Correct answer: '+correct);if(!ok&&e.t!=='en2ar')speak(correct);if(hearts<=0)return out()}
+function feedback(ok,t){checked=true;$('fb').innerHTML=`<div class="fb ${ok?'ok':'no'}">${esc(t)}</div>`;$('ck').hidden=false;$('ck').textContent='Continue';$('ck').focus()}
+function next(){k++;show()}
+function out(){$('main').innerHTML=`<div class="lesson"><p class="pr">Out of hearts</p><p>Mistakes help you learn. Try this lesson again.</p><div class="row"><button class="go" id="re">Try again</button><button id="hm">Back to lessons</button></div></div>`;$('re').onclick=()=>begin(cur);$('hm').onclick=home}
+function finishL(){const gain=10+right;P.xp+=gain;if(cur===P.done)P.done++;if(P.last!==today()){P.streak=P.last===yest()?P.streak+1:1;P.last=today()}G.progress.set('lessons',P);
+ $('main').innerHTML=`<div class="lesson"><p class="pr">Lesson complete!</p><div class="top2"><span>+${gain} XP</span><span>${right} of ${ex.length} right first time</span><span>Streak ${P.streak}</span></div><button class="go" id="hm">Continue</button></div>`;$('hm').onclick=home;speak('Lesson complete!')}
+G.setup({id:'lessons',name:'Daily lessons',modes:['solo'],
+ how:[{t:'One lesson a day',p:'Each unit has three short lessons. Finish one to unlock the next. Doing at least one a day keeps your streak going.',svg:''},
+  {t:'Many kinds of practice',p:'Choose the meaning, pick the English word, listen and choose, match pairs, build sentences and type answers. Turn your sound on.',svg:''},
+  {t:'Hearts and XP',p:'You have 5 hearts in each lesson. A mistake costs one. Finishing a lesson gives you XP.',svg:''}],
+ start(){home()},remote(){},mine:()=>true,turn:()=>0});
+$('st').textContent='Open lessons';
+const load=async()=>{P=Object.assign({done:0,xp:0,streak:0,last:''},await G.progress.get('lessons',null)||{});home()};load();G.onAuth(()=>load());
+}</script>
+</body></html>

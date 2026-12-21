@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Memory cards · Playora</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/logo.jpg"><link rel="stylesheet" href="/common.css">
+<style>
+#board{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:min(94vw,520px)}
+.cd{aspect-ratio:3/4;padding:0;min-height:0;perspective:600px;background:none}
+.cd>div{position:relative;width:100%;height:100%;transition:transform .4s;transform-style:preserve-3d}.cd.up>div,.cd.got>div{transform:rotateY(180deg)}
+.cd .f,.cd .b{position:absolute;inset:0;border-radius:12px;backface-visibility:hidden;display:grid;place-items:center}
+.cd .b{background:repeating-linear-gradient(45deg,#ff5a45 0 8px,#e14a36 8px 16px);box-shadow:inset 0 0 0 4px #ffffff40}
+.cd .f{background:#fff;transform:rotateY(180deg)}.cd .f svg{width:66%;height:66%}.cd.got .f{box-shadow:0 0 0 3px var(--sun)}
+.sc{display:flex;gap:10px;flex-wrap:wrap;font-weight:800}.sc span{padding:4px 10px;border-radius:8px;background:var(--card)}.sc span.on{background:var(--sun);color:#241800}
+</style></head><body>
+<main class="wrap game"><section class="stage"><div class="sc" id="sc"></div><div id="board" aria-label="Memory cards"></div></section>
+<aside class="side"><div class="panel" id="setup"></div><div class="panel"><p class="msg" id="msg" aria-live="polite">Pick a mode and press Start.</p></div></aside></main>
+<script src="/common.js"></script>
+<script>{
+const $=i=>document.getElementById(i);
+// eight simple pictures, drawn here
+const ART=['<circle cx="12" cy="12" r="8" fill="#f6b82e"/><g stroke="#f6b82e" stroke-width="2"><path d="M12 0v3M12 21v3M0 12h3M21 12h3"/></g>',
+'<path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11z" fill="#e5392b"/>',
+'<path d="M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z" fill="#7c5cff"/>',
+'<path d="M3 20L12 4l9 16z" fill="#2fa84f"/>','<rect x="4" y="4" width="16" height="16" rx="3" fill="#2f6fdc"/>',
+'<path d="M14 2L5 14h6l-2 8 10-13h-6z" fill="#ff9f1c"/>','<circle cx="12" cy="13" r="8" fill="#e5392b"/><path d="M12 5c0-2 2-3 4-3" stroke="#2fa84f" stroke-width="2" fill="none"/>',
+'<path d="M4 15a8 8 0 0 1 16 0z" fill="#1fb8a0"/><path d="M12 15v6" stroke="#555" stroke-width="2"/>'];
+let deck=[],up=[],got=[],turn=0,score=[0,0],tries=0,lock=false,t0=0;
+const mine=()=>true;
+function draw(){$('board').innerHTML=deck.map((v,i)=>`<button class="cd${up.includes(i)?' up':''}${got.includes(i)?' got':''}" data-i="${i}" aria-label="${got.includes(i)||up.includes(i)?'Card '+(v+1):'Hidden card'}"><div><div class="b"></div><div class="f"><svg viewBox="0 0 24 24">${ART[v]}</svg></div></div></button>`).join('');
+ $('sc').innerHTML=G.mode==='local'?[0,1].map(p=>`<span class="${p===turn?'on':''}">Player ${p+1}: ${score[p]}</span>`).join(''):`<span>Tries: ${tries}</span><span>Pairs: ${got.length/2} of 8</span>`}
+$('board').onclick=e=>{const c=e.target.closest('.cd');if(!c||lock||G.ended||!deck.length)return;const i=+c.dataset.i;if(up.includes(i)||got.includes(i))return;up.push(i);draw();
+ if(up.length<2)return;tries++;lock=true;const[a,b]=up;
+ setTimeout(()=>{if(deck[a]===deck[b]){got.push(a,b);score[turn]++;G.say(G.mode==='local'?`Player ${turn+1} found a pair! Go again.`:'A pair!')}else{if(G.mode==='local')turn^=1;G.say(G.mode==='local'?`Player ${turn+1}'s turn.`:'Not a pair. Try again.')}
+  up=[];lock=false;draw();
+  if(got.length===16){if(G.mode==='local')G.finish(score[0]===score[1]?null:score[0]>score[1]?0:1,`${score[0]} pairs to ${score[1]}`);else{const s=Math.round((Date.now()-t0)/1e3),best=G.store.get('gchess-memory-best',null);if(!best||tries<best)G.store.set('gchess-memory-best',tries);G.finish(0,`All pairs in ${tries} tries and ${s} seconds.${best&&tries>=best?' Your best is '+best+' tries.':' New best!'}`)}}},deck[a]===deck[b]?450:900)};
+G.setup({id:'memory',name:'Memory cards',modes:['solo','local'],soloTitle:'All pairs found',names:p=>G.mode==='solo'?'You':'Player '+(p+1),
+ how:[{t:'Flip two cards',p:'Tap two cards to turn them over.',svg:''},{t:'Find the pairs',p:'If the pictures match, they stay face up. If not, they turn back over, so remember where they were.',svg:''},
+  {t:'Solo or with a friend',p:'Solo: find all eight pairs in as few tries as you can. Two players: take turns, a pair gives you another go, and whoever finds more pairs wins.',svg:''}],
+ start(){deck=[...Array(8).keys(),...Array(8).keys()];for(let i=15;i>0;i--){const j=Math.random()*(i+1)|0;[deck[i],deck[j]]=[deck[j],deck[i]]}up=[];got=[];turn=0;score=[0,0];tries=0;lock=false;t0=Date.now();draw();G.say(G.mode==='local'?"Player 1's turn.":'Find all the pairs.')},
+ remote(){},mine,turn:()=>turn});
+deck=Array(16).fill(0);draw();deck=[];
+}</script>
+</body></html>

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Ludo · Playora</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/logo.jpg"><link rel="stylesheet" href="/common.css">
+<style>
+#bd{width:min(94vw,600px);height:auto;display:block;border-radius:14px;touch-action:manipulation}
+#bd .tk{cursor:pointer;transition:transform .35s ease}#bd .tk.mv circle:first-child{animation:pu .8s ease-in-out infinite alternate}@keyframes pu{to{stroke-width:.32;stroke:#fff}}
+.dice{display:flex;align-items:center;gap:12px}
+#roll{width:76px;height:76px;padding:6px;background:#fff;border-radius:16px;box-shadow:0 4px 0 #bbb}#roll svg{width:100%;height:100%}#roll.spin{animation:sp .5s}@keyframes sp{50%{transform:rotate(180deg) scale(.85)}}
+#plist{display:flex;gap:6px;flex-wrap:wrap}#plist span{padding:4px 10px;border-radius:8px;font-weight:700;color:#111}#plist span.on{outline:3px solid var(--ink)}
+</style></head><body>
+<main class="wrap game"><section class="stage"><div id="plist"></div><svg id="bd" viewBox="0 0 15 15" role="img" aria-label="Ludo board"></svg></section>
+<aside class="side"><div class="panel" id="setup"></div><div class="panel"><div class="dice"><button id="roll" aria-label="Roll the dice"></button><p class="msg" id="msg" aria-live="polite" style="margin:0;flex:1">Pick a mode and press Start.</p></div><button id="rs">Resign</button></div></aside></main>
+<script src="/common.js"></script>
+<script>{
+const $=i=>document.getElementById(i);
+const COL=['#e5392b','#2fa84f','#f6b82e','#2f6fdc'],NAME=['Red','Green','Yellow','Blue'],START=[0,13,26,39],SAFE=[0,8,13,21,26,34,39,47];
+// the 52 squares of the track, clockwise from Red's start
+const P=[];const seg=(x,y,dx,dy,n)=>{for(let k=0;k<n;k++)P.push([x+dx*k,y+dy*k])};
+seg(1,6,1,0,5);seg(6,5,0,-1,6);seg(7,0,1,0,1);seg(8,0,0,1,6);seg(9,6,1,0,6);seg(14,7,0,1,1);seg(14,8,-1,0,6);seg(8,9,0,1,6);seg(7,14,-1,0,1);seg(6,14,0,-1,6);seg(5,8,-1,0,6);seg(0,7,0,-1,1);seg(0,6,1,0,1);
+const HOME=[[1,7,1,0],[7,1,0,1],[13,7,-1,0],[7,13,0,-1]],BASE=[[0,0],[9,0],[9,9],[0,9]];
+let act=[0,2],tok,ti=0,roll=null,sixes=0,human=[0];
+const cur=()=>act[ti],mine=()=>G.mode==='local'?true:human.includes(cur());
+const seatOf=c=>G.mode==='online'?(c===0?0:1):c;
+function cell(c,p,k){if(p<0){const[bx,by]=BASE[c];return[bx+1.5+2*(k%2)+.5,by+1.5+2*(k>>1)+.5]}if(p<=50){const[x,y]=P[(START[c]+p)%52];return[x+.5,y+.5]}if(p<56){const[x,y,dx,dy]=HOME[c],s=p-51;return[x+dx*s+.5,y+dy*s+.5]}return[7.5+[-.6,0,.6,0][c],7.5+[0,-.6,0,.6][c]]}
+const abs=(c,p)=>p>=0&&p<=50?(START[c]+p)%52:-1;
+function can(c,k,r){const p=tok[c][k];if(p===56)return false;if(p<0)return r===6;return p+r<=56}
+const movable=r=>[0,1,2,3].filter(k=>can(cur(),k,r));
+function board(){let s='<rect width="15" height="15" fill="#f4efe4"/>';
+ BASE.forEach(([x,y],c)=>{s+=`<rect x="${x}" y="${y}" width="6" height="6" fill="${COL[c]}"/><rect x="${x+1}" y="${y+1}" width="4" height="4" rx=".6" fill="#fff"/>`;for(let k=0;k<4;k++)s+=`<circle cx="${x+2+2*(k%2)}" cy="${y+2+2*(k>>1)}" r=".55" fill="${COL[c]}" opacity=".35"/>`});
+ P.forEach(([x,y],i)=>{const st=START.indexOf(i);s+=`<rect x="${x+.04}" y="${y+.04}" width=".92" height=".92" rx=".12" fill="${st>=0?COL[st]:'#fff'}" stroke="#d8d1c2" stroke-width=".04"/>`;if(SAFE.includes(i)&&st<0)s+=`<path d="M${x+.5} ${y+.18}l.1.22.24.03-.18.16.05.24-.21-.12-.21.12.05-.24-.18-.16.24-.03z" fill="#999"/>`});
+ HOME.forEach(([x,y,dx,dy],c)=>{for(let k=0;k<5;k++)s+=`<rect x="${x+dx*k+.04}" y="${y+dy*k+.04}" width=".92" height=".92" rx=".12" fill="${COL[c]}" opacity=".85"/>`});
+ s+=`<path d="M6 6L9 6L7.5 7.5z" fill="${COL[1]}"/><path d="M9 6L9 9L7.5 7.5z" fill="${COL[2]}"/><path d="M9 9L6 9L7.5 7.5z" fill="${COL[3]}"/><path d="M6 9L6 6L7.5 7.5z" fill="${COL[0]}"/>`;return s}
+const BOARD=board();
+function draw(){let s=BOARD;const mv=roll!==null&&mine()&&!G.ended?movable(roll):[],seen={};
+ act.forEach(c=>tok[c].forEach((p,k)=>{let[x,y]=cell(c,p,k);const key=p>=0&&p<56?x+','+y:null;if(key){const n=seen[key]=(seen[key]||0)+1;if(n>1){x+=(n-1)*.18;y-=(n-1)*.18}}
+  s+=`<g class="tk${c===cur()&&mv.includes(k)?' mv':''}" data-k="${k}" data-c="${c}" style="transform:translate(${x}px,${y}px)"><circle r=".38" fill="${COL[c]}" stroke="#000" stroke-width=".07"/><circle r=".17" fill="#fff" opacity=".75"/></g>`}));
+ $('bd').innerHTML=s;$("plist").innerHTML=act.map(c=>`<span style="background:${COL[c]}" class="${c===cur()&&!G.ended?'on':''}">${NAME[c]}${G.mode==='bot'?(c===0?' (you)':' (computer)'):G.mode==='online'?(human.includes(c)?' (you)':' (friend)'):''} · ${tok[c].filter(p=>p===56).length}/4</span>`).join('')}
+const PIPS={1:[[5,5]],2:[[3,3],[7,7]],3:[[3,3],[5,5],[7,7]],4:[[3,3],[7,3],[3,7],[7,7]],5:[[3,3],[7,3],[5,5],[3,7],[7,7]],6:[[3,3],[7,3],[3,5],[7,5],[3,7],[7,7]]};
+const die=v=>`<svg viewBox="0 0 10 10">${(PIPS[v]||[]).map(([x,y])=>`<circle cx="${x}" cy="${y}" r=".9" fill="#111"/>`).join('')}${v?'':'<text x="5" y="6.3" font-size="2.6" text-anchor="middle" font-weight="800" fill="#111" font-family="Arial">ROLL</text>'}</svg>`;
+function tell(){if(G.ended)return;const c=cur(),who=G.mode==='local'?NAME[c]:mine()?'You':G.mode==='bot'?NAME[c]+' (computer)':'Your friend';
+ G.say(roll===null?`${who} ${who==='You'?'roll':'rolls'} the dice.`:`${who} rolled ${roll}.${mine()&&movable(roll).length>1?' Tap a glowing piece.':''}`)}
+// a full move: the roll and the piece moved ('-' when nothing can move)
+function apply(m,send){const[r,kk]=m.split('.'),rv=+r,c=cur();roll=null;$('roll').innerHTML=die(rv);let again=rv===6,msg='';
+ if(kk!=='-'){const k=+kk,p=tok[c][k],np=p<0?0:p+rv;tok[c][k]=np;const a=abs(c,np);
+  if(a>=0&&!SAFE.includes(a))act.forEach(o=>{if(o!==c)tok[o].forEach((q,j)=>{if(abs(o,q)===a){tok[o][j]=-1;msg=`${NAME[c]} sent ${NAME[o]} home!`;again=true}})});
+  if(np===56)again=true}
+ sixes=rv===6?sixes+1:0;if(sixes>=3){again=false;sixes=0}
+ if(send)G.send(m);
+ if(tok[c].every(p=>p===56)){draw();return G.finish(G.mode==='local'?c:seatOf(c),NAME[c]+' brought all four pieces home')}
+ if(!again){ti=(ti+1)%act.length;sixes=0}
+ draw();tell();if(msg)G.say(msg+' '+$('msg').textContent);next()}
+function doRoll(){if(roll!==null||G.ended||!mine()||(G.net&&G.net.wait))return;roll=1+Math.floor(Math.random()*6);$('roll').innerHTML=die(roll);$('roll').classList.remove('spin');void $('roll').offsetWidth;$('roll').classList.add('spin');
+ const mv=movable(roll);draw();tell();if(!mv.length)setTimeout(()=>apply(roll+'.-',true),900);else if(mv.length===1)setTimeout(()=>apply(roll+'.'+mv[0],true),700)}
+// computer: rolls and picks a piece
+function next(){if(G.ended||G.mode!=='bot'||human.includes(cur()))return;setTimeout(()=>{if(G.ended)return;const c=cur(),r=1+Math.floor(Math.random()*6);$('roll').innerHTML=die(r);roll=r;tell();const mv=movable(r);
+ setTimeout(()=>{if(G.ended)return;if(!mv.length)return apply(r+'.-',true);let pick=mv[0],top=-1e9;
+  for(const k of mv){const p=tok[c][k],np=p<0?0:p+r,a=abs(c,np);let s=np;if(p<0)s=60;if(np===56)s=90;if(a>=0&&!SAFE.includes(a)&&act.some(o=>o!==c&&tok[o].some(q=>abs(o,q)===a)))s=120;if(SAFE.includes(a))s+=15;if(np>50)s+=20;s+=Math.random()*([0,80,25,4][G.level]);if(s>top){top=s;pick=k}}
+  apply(r+'.'+pick,true)},650)},700)}
+$('roll').onclick=doRoll;
+$('bd').onclick=e=>{const g=e.target.closest('.tk');if(!g||roll===null||G.ended||!mine())return;const k=+g.dataset.k;if(+g.dataset.c!==cur()||!can(cur(),k,roll))return;apply(roll+'.'+k,true)};
+$('rs').onclick=()=>G.resign();
+G.setup({id:'ludo',name:'Ludo',modes:['bot','local','online'],counts:[2,3,4],rated:true,names:c=>NAME[c],
+ how:[{t:'Roll a six to start',p:'Everyone has four pieces in their corner. Roll a 6 to bring a piece out onto your start square.',svg:'<svg viewBox="0 0 30 20"><rect width="30" height="20" rx="2" fill="#f4efe4"/><rect x="1" y="1" width="12" height="12" fill="#e5392b"/><rect x="3" y="3" width="8" height="8" fill="#fff"/><circle cx="5.5" cy="5.5" r="1.2" fill="#e5392b"/><rect x="17" y="4" width="10" height="10" rx="2" fill="#fff" stroke="#999" stroke-width=".4"/><g fill="#111"><circle cx="19.5" cy="6.5" r=".9"/><circle cx="24.5" cy="6.5" r=".9"/><circle cx="19.5" cy="9" r=".9"/><circle cx="24.5" cy="9" r=".9"/><circle cx="19.5" cy="11.5" r=".9"/><circle cx="24.5" cy="11.5" r=".9"/></g></svg>'},
+  {t:'Race around',p:'Move a piece forward by the number you roll. A 6 gives you another roll. Three 6s in a row ends your turn.',svg:''},
+  {t:'Send them home',p:'Land on an opponent\'s piece to send it back to its corner, and roll again. Star squares and start squares are safe.',svg:''},
+  {t:'Get all four home',p:'Go once around the board, up your colored lane, and into the middle with an exact roll. The first to get all four pieces home wins.',svg:''}],
+ start(o){act=G.mode==='online'?[0,2]:[[0,2],[0,1,2],[0,1,2,3]][G.count-2]||[0,2];human=G.mode==='bot'?[0]:G.mode==='online'?[G.me?2:0]:act.slice();
+  tok=[[-1,-1,-1,-1],[-1,-1,-1,-1],[-1,-1,-1,-1],[-1,-1,-1,-1]];ti=0;roll=null;sixes=0;$('roll').innerHTML=die(0);draw();o.moves.forEach(m=>apply(m,false));tell();if(G.net&&G.net.wait)G.say('Waiting for your friend to join…');next()},
+ remote(m){apply(m,false)},mine,turn:()=>seatOf(cur())});
+tok=[[-1,-1,-1,-1],[-1,-1,-1,-1],[-1,-1,-1,-1],[-1,-1,-1,-1]];$('roll').innerHTML=die(0);draw();
+}</script>
+</body></html>
